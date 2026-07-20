@@ -31,7 +31,7 @@ npm run dev
 npm run deploy
 ```
 
-部署后，访问 `https://cf-work-deployer.<你的用户名>.workers.dev`。
+部署后，访问你的 Workers 域名。
 
 > **你也可以 Fork 后直接部署**，无需本地运行。
 
@@ -105,7 +105,7 @@ API_KEY = "your-api-key"
 3. 输入所需 Secrets（如有）
 4. 点击 **Deploy** 开始部署，实时查看日志
 
-### 第四步：查看版本与回滚
+### 第五步：查看版本与回滚
 
 1. 部署完成后，点击 **List Versions**
 2. 列表显示所有历史版本号和时间
@@ -186,7 +186,7 @@ tests/
 ## 局限性
 
 - ❌ 不支持私有仓库
-- ❌ 不支持自定义域名/路由（仅部署到 workers.dev 子域名）
+- ❌ 不支持自定义域名/路由
 - ❌ 不支持 WebSocket 类 Worker 的 UI 测试
 - ⚠️ Pages 仅支持 Direct Upload（`/functions` 目录需 Wrangler 编译）
 - ⚠️ TypeScript 入口需用户预编译为 JS
