@@ -2,7 +2,7 @@ import { Binding, DeployConfig } from './types'
 
 const API_BASE = 'https://api.cloudflare.com/client/v4'
 
-function buildMultipart(parts: Array<{ name: string; contentType: string; data: string; filename?: string }>) {
+export function buildMultipart(parts: Array<{ name: string; contentType: string; data: string; filename?: string }>) {
   const boundary = '----CfWorkerDeployer' + Math.random().toString(36).slice(2, 10)
   const lines: string[] = []
   for (const p of parts) {

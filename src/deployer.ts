@@ -3,7 +3,7 @@ import { Logger } from './logger'
 import { validateConfig } from './parser'
 import { DeployRequest, Binding, DeployType } from './types'
 
-function detectType(config: any, files: Record<string, string>): DeployType {
+export function detectType(config: any, files: Record<string, string>): DeployType {
   if (config.main) return 'worker'
   const hasHtml = Object.keys(files).some(f => f.endsWith('.html'))
   if (hasHtml) return 'pages'
