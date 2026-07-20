@@ -57,29 +57,37 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
       b.namespace_id = id
       logger.success(`KV namespace ready: ${bindingName}`)
     }
-    if (b.type === 'd1' && !b.database_id) {
+    if (b.type === 'd1' && !b.id) {
       const dbName = b.database_name as string
       logger.info(`Creating D1 database: ${dbName}...`)
-      let id = await account.findD1Database(dbName)
-      if (!id) id = await account.createD1Database(dbName)
-      b.database_id = id
+      let dbId = await account.findD1Database(dbName)
+      if (!dbId) dbId = await account.createD1Database(dbName)
+      b.id = dbId
       logger.success(`D1 database ready: ${dbName}`)
     }
-    if (b.type === 'r2_bucket' && !b.bucket_name) {
+    if (b.type === 'r2_bucket' && !b.namespace_id) {
       const bucketName = b.bucket_name as string
-      logger.info(`Creating R2 bucket: ${bucketName}...`)
+      logger.info(`Looking up R2 bucket: ${bucketName}...`)
       let id = await account.findR2Bucket(bucketName)
-      if (!id) id = await account.createR2Bucket(bucketName)
-      b.bucket_name = bucketName
-      logger.success(`R2 bucket ready: ${bucketName}`)
+      if (!id) {
+        id = await account.createR2Bucket(bucketName)
+        logger.success(`R2 bucket created: ${bucketName}`)
+      } else {
+        logger.success(`R2 bucket found: ${bucketName}`)
+      }
+      b.namespace_id = id
     }
-    if (b.type === 'queue' && !b.queue_name) {
+    if (b.type === 'queue' && !b.namespace_id) {
       const queueName = b.queue_name as string
-      logger.info(`Creating Queue: ${queueName}...`)
+      logger.info(`Looking up Queue: ${queueName}...`)
       let id = await account.findQueue(queueName)
-      if (!id) id = await account.createQueue(queueName)
-      b.queue_name = queueName
-      logger.success(`Queue ready: ${queueName}`)
+      if (!id) {
+        id = await account.createQueue(queueName)
+        logger.success(`Queue created: ${queueName}`)
+      } else {
+        logger.success(`Queue found: ${queueName}`)
+      }
+      b.namespace_id = id
     }
   }
 

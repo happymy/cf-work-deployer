@@ -1,7 +1,7 @@
 import { DeployConfig, Binding } from './types'
 
 export function validateConfig(config: any): DeployConfig {
-  if (!config.name || typeof config.name !== 'string') {
+  if (!config.name || typeof config.name !== 'string' || !config.name.trim()) {
     throw new Error('Missing required field: name')
   }
 
@@ -26,7 +26,7 @@ export function validateConfig(config: any): DeployConfig {
   if (Array.isArray(config.d1_databases)) {
     for (const d1 of config.d1_databases) {
       const b: Binding = { type: 'd1', name: d1.binding, database_name: d1.database_name }
-      if (d1.database_id) b.database_id = d1.database_id
+      if (d1.database_id) b.id = d1.database_id
       bindings.push(b)
     }
   }
@@ -59,7 +59,7 @@ export function validateConfig(config: any): DeployConfig {
     bindings.push({ type: 'browser_rendering', name: config.browser_rendering.binding || 'BROWSER' })
   }
   if (config.browser) {
-    bindings.push({ type: 'browser', name: config.browser.binding || 'BROWSER' })
+    bindings.push({ type: 'browser_rendering', name: config.browser.binding || 'BROWSER' })
   }
   if (Array.isArray(config.workflows)) {
     for (const wf of config.workflows) {
@@ -80,6 +80,12 @@ export function validateConfig(config: any): DeployConfig {
     for (const mtls of config.mtls_certificates) {
       bindings.push({ type: 'mtls_certificate', name: mtls.binding, certificate_id: mtls.certificate_id })
     }
+  }
+  if (config.assets) {
+    bindings.push({ type: 'assets', name: config.assets.binding || 'ASSETS' })
+  }
+  if (config.version_metadata) {
+    bindings.push({ type: 'version_metadata', name: config.version_metadata.binding || 'CF_VERSION_METADATA' })
   }
 
   return {

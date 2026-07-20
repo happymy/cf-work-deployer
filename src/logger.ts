@@ -10,7 +10,7 @@ export class Logger {
 
   private send(entry: LogEntry) {
     if (this.writer) {
-      this.writer.write(this.encoder.encode(JSON.stringify(entry) + '\n'))
+      this.writer.write(this.encoder.encode(JSON.stringify(entry) + '\n')).catch(() => {})
     }
   }
 

@@ -4,7 +4,7 @@ export type BindingType =
   | 'ai' | 'service' | 'durable_object_namespace'
   | 'analytics_engine' | 'browser_rendering' | 'browser'
   | 'workflows' | 'hyperdrive' | 'vectorize'
-  | 'mtls_certificate' | 'vpc_service' | 'version_metadata'
+  | 'mtls_certificate' | 'version_metadata' | 'assets'
 
 export interface Binding {
   type: BindingType

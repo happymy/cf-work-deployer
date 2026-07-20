@@ -41,10 +41,26 @@ export class CFAccount {
     })
     const body = await res.json() as any
     if (!body.success) {
-      const msg = body.errors?.[0]?.message || body.errors?.[0] || 'Unknown API error'
+      const err = body.errors?.[0]
+      const msg = err?.message || (typeof err === 'string' ? err : JSON.stringify(err)) || 'Unknown API error'
       throw new Error(`Cloudflare API error: ${msg}`)
     }
     return body
+  }
+
+  private async cfListAll(path: string): Promise<any[]> {
+    const perPage = 100
+    let page = 1
+    let all: any[] = []
+    while (true) {
+      const sep = path.includes('?') ? '&' : '?'
+      const res = await this.cf(`${path}${sep}per_page=${perPage}&page=${page}`)
+      const items = res.result || []
+      all = all.concat(items)
+      if (items.length < perPage) break
+      page++
+    }
+    return all
   }
 
   async verifyToken(): Promise<{ id: string; status: string; policies: { permissionGroup: { name: string } }[] }> {
@@ -59,15 +75,15 @@ export class CFAccount {
   async getAccountId(): Promise<string> {
     if (this.accountId_) return this.accountId_
     const res = await this.cf('/accounts')
-    this.accountId_ = res.result[0]?.id
+    this.accountId_ = res.result?.[0]?.id
     if (!this.accountId_) throw new Error('No Cloudflare account found')
     return this.accountId_
   }
 
   async findKVNamespace(name: string): Promise<string | null> {
     const aid = await this.getAccountId()
-    const res = await this.cf(`/accounts/${aid}/storage/kv/namespaces`)
-    const found = res.result.find((n: any) => n.title === name)
+    const all = await this.cfListAll(`/accounts/${aid}/storage/kv/namespaces`)
+    const found = all.find((n: any) => n.title === name)
     return found ? found.id : null
   }
 
@@ -82,8 +98,8 @@ export class CFAccount {
 
   async findD1Database(name: string): Promise<string | null> {
     const aid = await this.getAccountId()
-    const res = await this.cf(`/accounts/${aid}/d1/database`)
-    const found = res.result.find((d: any) => d.name === name)
+    const all = await this.cfListAll(`/accounts/${aid}/d1/database`)
+    const found = all.find((d: any) => d.name === name)
     return found ? found.uuid : null
   }
 
@@ -98,8 +114,8 @@ export class CFAccount {
 
   async findR2Bucket(name: string): Promise<string | null> {
     const aid = await this.getAccountId()
-    const res = await this.cf(`/accounts/${aid}/r2/buckets`)
-    const found = res.result.find((b: any) => b.name === name)
+    const all = await this.cfListAll(`/accounts/${aid}/r2/buckets`)
+    const found = all.find((b: any) => b.name === name)
     return found ? found.id : null
   }
 
@@ -114,8 +130,8 @@ export class CFAccount {
 
   async findQueue(name: string): Promise<string | null> {
     const aid = await this.getAccountId()
-    const res = await this.cf(`/accounts/${aid}/queues/queues`)
-    const found = res.result.find((q: any) => q.queue_name === name)
+    const all = await this.cfListAll(`/accounts/${aid}/queues/queues`)
+    const found = all.find((q: any) => q.queue_name === name)
     return found ? found.queue_id : null
   }
 
@@ -194,13 +210,45 @@ export class CFAccount {
     return subdomain
   }
 
+  async listWorkerVersions(name: string): Promise<Array<{ id: string; number: number; createdOn: string }>> {
+    const aid = await this.getAccountId()
+    const res = await this.cf(`/accounts/${aid}/workers/scripts/${name}/versions`)
+    return (res.result || []).map((v: any) => ({
+      id: v.id,
+      number: v.number ?? 0,
+      createdOn: v.created_on || '',
+    }))
+  }
+
+  async rollbackWorker(name: string, versionId: string): Promise<void> {
+    const aid = await this.getAccountId()
+    await this.cf(`/accounts/${aid}/workers/scripts/${name}/deployments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        strategy: 'percentage',
+        versions: [{ percentage: 100, version_id: versionId }],
+      }),
+    })
+  }
+
+  async listPagesDeployments(name: string): Promise<Array<{ id: string; createdOn: string; url: string }>> {
+    const aid = await this.getAccountId()
+    const res = await this.cf(`/accounts/${aid}/pages/projects/${encodeURIComponent(name)}/deployments`)
+    return (res.result || []).map((d: any) => ({
+      id: d.id,
+      createdOn: d.created_on || '',
+      url: d.url || '',
+    }))
+  }
+
   async findPagesProject(name: string): Promise<boolean> {
     const aid = await this.getAccountId()
     try {
       await this.cf(`/accounts/${aid}/pages/projects/${encodeURIComponent(name)}`)
       return true
-    } catch {
-      return false
+    } catch (e: any) {
+      if (e.message?.includes('not found')) return false
+      throw e
     }
   }
 

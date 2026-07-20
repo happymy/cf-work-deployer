@@ -1,12 +1,31 @@
 import { Logger } from './logger'
 import { handleDeploy } from './deployer'
+import { CFAccount } from './api'
 import { DeployRequest } from './types'
 
-const ALLOWED_ORIGINS = ['*']
+const rateLimits = new Map<string, { count: number; resetAt: number }>()
+const RATE_LIMIT = 10
 
-function corsHeaders(origin: string): Record<string, string> {
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now()
+  if (rateLimits.size > 10000) {
+    for (const [k, v] of rateLimits) {
+      if (now > v.resetAt) rateLimits.delete(k)
+    }
+  }
+  const entry = rateLimits.get(ip)
+  if (!entry || now > entry.resetAt) {
+    rateLimits.set(ip, { count: 1, resetAt: now + 60000 })
+    return true
+  }
+  if (entry.count >= RATE_LIMIT) return false
+  entry.count++
+  return true
+}
+
+function corsHeaders(): Record<string, string> {
   return {
-    'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0] === '*' ? '*' : origin,
+    'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   }
@@ -15,7 +34,7 @@ function corsHeaders(origin: string): Record<string, string> {
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders('*') },
+    headers: { 'Content-Type': 'application/json', ...corsHeaders() },
   })
 }
 
@@ -77,29 +96,90 @@ async function handleDeployRequest(req: Request): Promise<Response> {
   return new Response(readable, {
     headers: {
       'Content-Type': 'application/x-ndjson',
-      ...corsHeaders('*'),
-      'Transfer-Encoding': 'chunked',
+      ...corsHeaders(),
     },
   })
+}
+
+async function handleVersions(req: Request): Promise<Response> {
+  const body = await req.json() as { apiToken?: string; projectName?: string; type?: string }
+  if (!body.apiToken) return json({ error: 'apiToken required' }, 400)
+  if (!body.projectName) return json({ error: 'projectName required' }, 400)
+
+  try {
+    const account = new CFAccount(body.apiToken)
+    if (body.type === 'pages') {
+      const versions = await account.listPagesDeployments(body.projectName)
+      return json({ versions })
+    }
+    const versions = await account.listWorkerVersions(body.projectName)
+    return json({ versions })
+  } catch (e: any) {
+    return json({ error: e.message }, 500)
+  }
+}
+
+async function handleRollback(req: Request): Promise<Response> {
+  const body = await req.json() as {
+    apiToken?: string; projectName?: string; versionId?: string; type?: string
+  }
+  if (!body.apiToken) return json({ error: 'apiToken required' }, 400)
+  if (!body.projectName) return json({ error: 'projectName required' }, 400)
+  if (!body.versionId) return json({ error: 'versionId required' }, 400)
+
+  if (body.type === 'pages') {
+    return json({ error: 'Rollback is not supported for Pages deployments' }, 400)
+  }
+
+  try {
+    const account = new CFAccount(body.apiToken)
+    await account.rollbackWorker(body.projectName, body.versionId)
+    return json({ success: true, message: `Rolled back to version ${body.versionId}` })
+  } catch (e: any) {
+    return json({ error: e.message }, 500)
+  }
 }
 
 export default {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url)
-    const origin = req.headers.get('Origin') || '*'
+    const ip = req.headers.get('CF-Connecting-IP') || 'unknown'
+
+    if (!checkRateLimit(ip)) {
+      return new Response('Rate limit exceeded. Try again in a minute.', {
+        status: 429,
+        headers: corsHeaders(),
+      })
+    }
 
     if (req.method === 'OPTIONS') {
-      return new Response(null, { headers: { ...corsHeaders(origin), 'Access-Control-Max-Age': '86400' } })
+      return new Response(null, { headers: { ...corsHeaders(), 'Access-Control-Max-Age': '86400' } })
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/deploy') {
-      return handleDeployRequest(req)
+    if (req.method === 'POST') {
+      try {
+        switch (url.pathname) {
+          case '/api/deploy':
+            return handleDeployRequest(req)
+          case '/api/verify-token':
+            return handleVerifyToken(req)
+          case '/api/versions':
+            return handleVersions(req)
+          case '/api/rollback':
+            return handleRollback(req)
+        }
+      } catch (e: any) {
+        return json({ error: `Internal error: ${e.message}` }, 500)
+      }
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/verify-token') {
-      return handleVerifyToken(req)
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return new Response('Method Not Allowed', {
+        status: 405,
+        headers: { ...corsHeaders(), Allow: 'GET, HEAD, POST, OPTIONS' },
+      })
     }
 
-    return new Response('Not Found', { status: 404, headers: corsHeaders('*') })
+    return new Response('Not Found', { status: 404, headers: corsHeaders() })
   },
 }

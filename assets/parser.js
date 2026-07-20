@@ -61,7 +61,7 @@ export function getRequiredPermissions(config, deployType) {
     { key: 'hyperdrive', perm: 'hyperdrive' },
     { key: 'vectorize', perm: 'vectorize' },
     { key: 'browser_rendering', perm: 'browser_rendering' },
-    { key: 'browser', perm: 'browser_rendering' },
+    { key: 'browser', perm: 'browser' },
   ]
 
   for (const { key, perm } of checks) {

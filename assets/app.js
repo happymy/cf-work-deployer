@@ -7,16 +7,19 @@ const apiToken = $('#api-token')
 const projectName = $('#project-name')
 const branch = $('#branch')
 const deployType = $('#deploy-type')
+const envSelect = $('#env-select')
 const previewSection = $('#preview-section')
 const previewContent = $('#preview-content')
 const secretsSection = $('#secrets-section')
 const secretsInputs = $('#secrets-inputs')
 const logSection = $('#log-section')
 const logOutput = $('#log-output')
+const versionsSection = $('#versions-section')
+const versionsList = $('#versions-list')
 const verifyBtn = $('#verify-token-btn')
 const parseBtn = $('#parse-btn')
 const deployBtn = $('#deploy-btn')
-const rollbackBtn = $('#rollback-btn')
+const versionsBtn = $('#versions-btn')
 const createTokenBtn = $('#create-token-btn')
 
 let parsedConfig = null
@@ -114,6 +117,7 @@ parseBtn.addEventListener('click', async () => {
     previewSection.style.display = 'block'
 
     deployBtn.disabled = false
+    versionsBtn.disabled = false
     log(`Ready to deploy as ${type}`, 'success')
   } catch (e) {
     log(`Parse failed: ${e.message}`, 'error')
@@ -133,6 +137,69 @@ createTokenBtn.addEventListener('click', () => {
   log('Token creation page opened in new tab', 'info')
 })
 
+versionsBtn.addEventListener('click', async () => {
+  const token = apiToken.value.trim()
+  const name = projectName.value.trim()
+  if (!token) { log('Please enter an API token', 'error'); return }
+  if (!name) { log('Please enter a project name', 'error'); return }
+  versionsBtn.disabled = true
+  versionsBtn.textContent = 'Loading...'
+  clearLog()
+  log('Fetching versions...')
+
+  try {
+    const type = deployType.value === 'auto' || deployType.value === 'worker' ? 'worker' : 'pages'
+    const res = await fetch('/api/versions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apiToken: token, projectName: name, type }),
+    })
+    const data = await res.json()
+    if (data.error) { log(`Error: ${data.error}`, 'error'); return }
+    if (!data.versions?.length) { log('No versions found', 'info'); versionsSection.style.display = 'none'; return }
+
+    versionsSection.style.display = 'block'
+    versionsList.innerHTML = data.versions.map(v =>
+      `<div class="version-row">
+        <span>#${v.number || v.id?.slice(0, 8)}</span>
+        <span class="text-dim">${v.createdOn?.slice(0, 10) || ''}</span>
+        <button class="btn btn-small rollback-btn" data-version-id="${v.id}" data-name="${name}">Rollback</button>
+      </div>`
+    ).join('')
+
+    log(`Found ${data.versions.length} version(s)`, 'success')
+
+    versionsList.querySelectorAll('.rollback-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const versionId = btn.dataset.versionId
+        btn.disabled = true
+        btn.textContent = 'Rolling back...'
+        try {
+          const r = await fetch('/api/rollback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiToken: token, projectName: name, versionId, type }),
+          })
+          const result = await r.json()
+          if (result.success) {
+            log(`Rolled back to version ${versionId.slice(0, 8)}`, 'success')
+          } else {
+            log(`Rollback failed: ${result.error}`, 'error')
+          }
+        } catch (e) {
+          log(`Rollback error: ${e.message}`, 'error')
+        }
+        btn.disabled = false
+        btn.textContent = 'Rollback'
+      })
+    })
+  } catch (e) {
+    log(`Failed to fetch versions: ${e.message}`, 'error')
+  }
+  versionsBtn.disabled = false
+  versionsBtn.textContent = 'List Versions'
+})
+
 deployBtn.addEventListener('click', async () => {
   const token = apiToken.value.trim()
   const name = projectName.value.trim()
@@ -143,6 +210,7 @@ deployBtn.addEventListener('click', async () => {
   deployBtn.disabled = true
   deployBtn.textContent = 'Deploying...'
   clearLog()
+  versionsSection.style.display = 'none'
 
   const type = deployType.value === 'auto' ? detectType(parsedConfig, allFiles) : deployType.value
 
@@ -160,6 +228,7 @@ deployBtn.addEventListener('click', async () => {
     entryPoint: parsedConfig.main,
     secrets: Object.keys(secrets).length ? secrets : undefined,
     type,
+    env: envSelect.value === 'production' ? undefined : envSelect.value,
   }
 
   try {
@@ -201,11 +270,15 @@ deployBtn.addEventListener('click', async () => {
   deployBtn.textContent = 'Deploy'
 })
 
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
 function renderPreview(config, type, bindingSummary, secrets) {
   let html = ''
-  html += `<div class="form-row"><strong>Project:</strong> ${config.name || 'N/A'}`
-  if (config.main) html += ` &nbsp;|&nbsp; <strong>Entry:</strong> ${config.main}`
-  if (config.compatibility_date) html += ` &nbsp;|&nbsp; <strong>Compat:</strong> ${config.compatibility_date}`
+  html += `<div class="form-row"><strong>Project:</strong> ${escapeHtml(config.name || 'N/A')}`
+  if (config.main) html += ` &nbsp;|&nbsp; <strong>Entry:</strong> ${escapeHtml(config.main)}`
+  if (config.compatibility_date) html += ` &nbsp;|&nbsp; <strong>Compat:</strong> ${escapeHtml(config.compatibility_date)}`
   html += ` &nbsp;|&nbsp; <span class="badge badge-${type}">${type}</span></div>`
 
   if (config.main?.match(/\.tsx?$/)) {
@@ -216,7 +289,7 @@ function renderPreview(config, type, bindingSummary, secrets) {
   if (bindingKeys.length) {
     html += `<h3>Bindings</h3><div>`
     for (const [key, count] of Object.entries(bindingSummary)) {
-      html += `<span class="badge badge-worker">${key}: ${count}</span> `
+      html += `<span class="badge badge-worker">${escapeHtml(key)}: ${count}</span> `
     }
     html += `</div>`
   }
@@ -224,7 +297,7 @@ function renderPreview(config, type, bindingSummary, secrets) {
   const perms = getRequiredPermissions(config, type)
   html += `<h3>Required Token Permissions</h3>`
   for (const p of perms) {
-    html += `<div class="permission">• ${p.key}:${p.type}</div>`
+    html += `<div class="permission">• ${escapeHtml(p.key)}:${escapeHtml(p.type)}</div>`
   }
 
   previewContent.innerHTML = html
@@ -233,8 +306,8 @@ function renderPreview(config, type, bindingSummary, secrets) {
     secretsSection.style.display = 'block'
     secretsInputs.innerHTML = secrets.map(key =>
       `<div class="secret-row">
-        <label>${key}</label>
-        <input type="password" data-key="${key}" placeholder="Enter ${key} value">
+        <label>${escapeHtml(key)}</label>
+        <input type="password" data-key="${escapeHtml(key)}" placeholder="Enter ${escapeHtml(key)} value">
       </div>`
     ).join('')
   } else {

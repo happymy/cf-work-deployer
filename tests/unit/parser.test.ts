@@ -36,7 +36,7 @@ describe('validateConfig', () => {
       d1_databases: [{ binding: 'DB', database_name: 'my-db', database_id: 'db456' }],
     })
     const d1 = result.bindings.find(b => b.type === 'd1')
-    expect(d1).toMatchObject({ type: 'd1', name: 'DB', database_name: 'my-db', database_id: 'db456' })
+    expect(d1).toMatchObject({ type: 'd1', name: 'DB', database_name: 'my-db', id: 'db456' })
   })
 
   it('转换 r2_buckets 为 r2_bucket bindings', () => {
@@ -94,9 +94,9 @@ describe('validateConfig', () => {
     expect(result.bindings).toContainEqual({ type: 'browser_rendering', name: 'BROWSER' })
   })
 
-  it('转换 browser 为 browser binding', () => {
+  it('转换 browser 为 browser_rendering binding', () => {
     const result = validateConfig({ name: 'test', browser: { binding: 'BROWSER' } })
-    expect(result.bindings).toContainEqual({ type: 'browser', name: 'BROWSER' })
+    expect(result.bindings).toContainEqual({ type: 'browser_rendering', name: 'BROWSER' })
   })
 
   it('转换 workflows 为 workflows bindings', () => {

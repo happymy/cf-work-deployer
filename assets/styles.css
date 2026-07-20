@@ -50,6 +50,8 @@ header h1 { font-size: 1.6rem; margin-bottom: 4px; }
 .input-row input { flex: 1; }
 .row-2 { display: flex; gap: 12px; }
 .row-2 > div { flex: 1; }
+.row-3 { display: flex; gap: 12px; }
+.row-3 > div { flex: 1; }
 .form-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 .btn {
   padding: 8px 16px;
@@ -99,3 +101,13 @@ header h1 { font-size: 1.6rem; margin-bottom: 4px; }
 .secret-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .secret-row label { min-width: 120px; font-size: 0.85rem; font-family: monospace; color: var(--warn); }
 .secret-row input { flex: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+
+.btn-small { padding: 4px 10px; font-size: 0.75rem; }
+.version-row {
+  display: flex; gap: 12px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.version-row:last-child { border-bottom: none; }
+.text-dim { color: var(--text-dim); }
+#versions-list { max-height: 300px; overflow-y: auto; }

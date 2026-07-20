@@ -29,7 +29,7 @@
       <label>Project Name</label>
       <input type="text" id="project-name" placeholder="Auto-detected from wrangler.toml">
     </div>
-    <div class="form-row row-2">
+    <div class="form-row row-3">
       <div>
         <label>Branch</label>
         <input type="text" id="branch" value="main" placeholder="main">
@@ -42,13 +42,26 @@
           <option value="pages">Pages</option>
         </select>
       </div>
+      <div>
+        <label>Environment</label>
+        <select id="env-select">
+          <option value="production">production</option>
+          <option value="staging">staging</option>
+          <option value="dev">dev</option>
+        </select>
+      </div>
     </div>
     <div class="form-actions">
       <button id="verify-token-btn" class="btn">Verify Token</button>
       <button id="parse-btn" class="btn btn-primary">Parse Config</button>
       <button id="deploy-btn" class="btn btn-success" disabled>Deploy</button>
-      <button id="rollback-btn" class="btn btn-secondary" disabled>Rollback</button>
+      <button id="versions-btn" class="btn btn-secondary" disabled>List Versions</button>
     </div>
+  </section>
+
+  <section class="card" id="versions-section" style="display:none">
+    <h2>Deployed Versions</h2>
+    <div id="versions-list"></div>
   </section>
 
   <section class="card" id="preview-section" style="display:none">
