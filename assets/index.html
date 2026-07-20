@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cf-work-deployer</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>☁ cf-work-deployer</h1>
+    <p class="subtitle">Web UI for wrangler deploy — deploy Workers &amp; Pages from any public GitHub repo</p>
+  </header>
+
+  <section class="card" id="input-section">
+    <div class="form-row">
+      <label>GitHub Repository</label>
+      <input type="text" id="repo-url" placeholder="https://github.com/user/repo" autocomplete="url">
+    </div>
+    <div class="form-row">
+      <label>Cloudflare API Token</label>
+      <div class="input-row">
+        <input type="password" id="api-token" placeholder="Paste your API token">
+        <button id="create-token-btn" class="btn btn-secondary" title="Create token with required permissions">Create Token ▶</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Project Name</label>
+      <input type="text" id="project-name" placeholder="Auto-detected from wrangler.toml">
+    </div>
+    <div class="form-row row-2">
+      <div>
+        <label>Branch</label>
+        <input type="text" id="branch" value="main" placeholder="main">
+      </div>
+      <div>
+        <label>Type</label>
+        <select id="deploy-type">
+          <option value="auto">Auto Detect</option>
+          <option value="worker">Worker</option>
+          <option value="pages">Pages</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button id="verify-token-btn" class="btn">Verify Token</button>
+      <button id="parse-btn" class="btn btn-primary">Parse Config</button>
+      <button id="deploy-btn" class="btn btn-success" disabled>Deploy</button>
+      <button id="rollback-btn" class="btn btn-secondary" disabled>Rollback</button>
+    </div>
+  </section>
+
+  <section class="card" id="preview-section" style="display:none">
+    <h2>Configuration Preview</h2>
+    <div id="preview-content"></div>
+    <div id="secrets-section" style="display:none">
+      <h3>Secrets</h3>
+      <div id="secrets-inputs"></div>
+    </div>
+  </section>
+
+  <section class="card" id="log-section" style="display:none">
+    <h2>Deployment Log</h2>
+    <pre id="log-output"></pre>
+  </section>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "smol-toml": "https://esm.sh/smol-toml@1.3.1"
+  }
+}
+</script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

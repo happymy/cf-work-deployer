@@ -1,0 +1,53 @@
+export type BindingType =
+  | 'plain_text' | 'secret_text'
+  | 'kv_namespace' | 'r2_bucket' | 'd1' | 'queue'
+  | 'ai' | 'service' | 'durable_object_namespace'
+  | 'analytics_engine' | 'browser_rendering' | 'browser'
+  | 'workflows' | 'hyperdrive' | 'vectorize'
+  | 'mtls_certificate' | 'vpc_service' | 'version_metadata'
+
+export interface Binding {
+  type: BindingType
+  name: string
+  [key: string]: unknown
+}
+
+export interface DeployConfig {
+  name: string
+  main?: string
+  compatibilityDate?: string
+  compatibilityFlags?: string[]
+  bindings: Binding[]
+  triggers?: { crons: string[] }
+  vars?: Record<string, string>
+  placement?: { mode: string }
+  tags?: string[]
+  logpush?: boolean
+  tailConsumers?: { service: string; environment?: string }[]
+}
+
+export interface LogEntry {
+  type: 'info' | 'success' | 'error' | 'complete'
+  message?: string
+  payload?: Record<string, unknown>
+}
+
+export type DeployType = 'worker' | 'pages'
+
+export interface DeployRequest {
+  apiToken: string
+  type?: DeployType
+  projectName: string
+  config: DeployConfig
+  files: Record<string, string>
+  entryPoint?: string
+  secrets?: Record<string, string>
+  env?: string
+}
+
+export interface TokenVerifyResponse {
+  valid: boolean
+  claimedPermissions: string[]
+  accountId?: string
+  accountName?: string
+}
