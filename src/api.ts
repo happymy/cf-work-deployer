@@ -3,23 +3,15 @@ import { Binding, DeployConfig } from './types'
 const API_BASE = 'https://api.cloudflare.com/client/v4'
 
 export function buildMultipart(parts: Array<{ name: string; contentType: string; data: string; filename?: string }>) {
-  const boundary = '----CfWorkerDeployer' + (Math.random().toString(36).slice(2, 10) || '0')
-  const lines: string[] = []
+  const form = new FormData()
   for (const p of parts) {
-    lines.push(`--${boundary}`)
-    const disp = p.filename
-      ? `Content-Disposition: form-data; name="${p.name}"; filename="${p.filename}"`
-      : `Content-Disposition: form-data; name="${p.name}"`
-    lines.push(disp)
-    lines.push(`Content-Type: ${p.contentType}`)
-    lines.push('')
-    lines.push(p.data)
+    if (p.filename) {
+      form.append(p.name, new Blob([p.data], { type: p.contentType }), p.filename)
+    } else {
+      form.append(p.name, new Blob([p.data], { type: p.contentType }))
+    }
   }
-  lines.push(`--${boundary}--`)
-  return {
-    body: lines.join('\r\n'),
-    contentType: `multipart/form-data; boundary=${boundary}`,
-  }
+  return form
 }
 
 export class CFAccount {
@@ -159,7 +151,7 @@ export class CFAccount {
   ): Promise<string> {
     const aid = await this.getAccountId()
 
-    const mainModule = config.main || 'index.js'
+    const mainModule = (config.main || 'index.js').split('/').pop()!.replace(/\.m?js$/, '')
     const metadata: Record<string, any> = {
       main_module: mainModule,
       compatibility_date: config.compatibilityDate || '2026-07-01',
@@ -177,23 +169,21 @@ export class CFAccount {
       { name: 'metadata', contentType: 'application/json', data: JSON.stringify(metadata) },
     ]
     for (const [path, content] of jsFiles) {
+      const baseName = path.split('/').pop()!.replace(/\.m?js$/, '')
       parts.push({
-        name: path,
+        name: baseName,
         contentType: 'application/javascript+module',
         data: content,
-        filename: path.split('/').pop()!,
+        filename: baseName,
       })
     }
 
-    const mp = buildMultipart(parts)
+    const form = buildMultipart(parts)
     logger.info(`Uploading ${jsFiles.length} module(s)...`)
     const res = await fetch(`${API_BASE}/accounts/${aid}/workers/scripts/${name}`, {
       method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${this.apiToken}`,
-        'Content-Type': mp.contentType,
-      },
-      body: mp.body,
+      headers: { Authorization: `Bearer ${this.apiToken}` },
+      body: form,
     })
     if (!res.ok) {
       const text = await res.text().catch(() => '')
@@ -291,17 +281,14 @@ export class CFAccount {
       parts.push({ name: path, contentType: mime, data: content, filename })
     }
 
-    const mp = buildMultipart(parts)
+    const form = buildMultipart(parts)
     logger.info(`Uploading ${fileEntries.length} asset(s)...`)
     const res = await fetch(
       `${API_BASE}/accounts/${aid}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
       {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.apiToken}`,
-          'Content-Type': mp.contentType,
-        },
-        body: mp.body,
+        headers: { Authorization: `Bearer ${this.apiToken}` },
+        body: form,
       }
     )
     if (!res.ok) {
