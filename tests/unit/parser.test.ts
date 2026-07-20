@@ -11,6 +11,14 @@ describe('validateConfig', () => {
     expect(() => validateConfig({})).toThrow('Missing required field: name')
   })
 
+  it('当 name 为空字符串时抛出错误', () => {
+    expect(() => validateConfig({ name: '' })).toThrow('Missing required field: name')
+  })
+
+  it('当 name 全为空格时抛出错误', () => {
+    expect(() => validateConfig({ name: '   ' })).toThrow('Missing required field: name')
+  })
+
   it('转换 vars 为 plain_text bindings', () => {
     const result = validateConfig({
       name: 'test',
@@ -107,6 +115,16 @@ describe('validateConfig', () => {
     expect(result.bindings).toContainEqual({ type: 'workflows', name: 'WF', workflow_name: 'my-workflow' })
   })
 
+  it('转换 assets 为 assets binding', () => {
+    const result = validateConfig({ name: 'test', assets: { binding: 'ASSETS' } })
+    expect(result.bindings).toContainEqual({ type: 'assets', name: 'ASSETS' })
+  })
+
+  it('转换 version_metadata 为 version_metadata binding', () => {
+    const result = validateConfig({ name: 'test', version_metadata: { binding: 'META' } })
+    expect(result.bindings).toContainEqual({ type: 'version_metadata', name: 'META' })
+  })
+
   it('透传 triggers、placement、tags、logpush、tailConsumers', () => {
     const result = validateConfig({
       name: 'test',
@@ -123,7 +141,7 @@ describe('validateConfig', () => {
     expect(result.tailConsumers).toEqual([{ service: 'tailer' }])
   })
 
-  it('处理完整配置', () => {
+  it('处理完整配置，包含所有 binding 类型', () => {
     const result = validateConfig({
       name: 'full-worker',
       main: 'src/index.js',
@@ -133,13 +151,28 @@ describe('validateConfig', () => {
       kv_namespaces: [{ binding: 'KV', id: '' }],
       d1_databases: [{ binding: 'DB', database_name: 'test-db', database_id: '' }],
       r2_buckets: [{ binding: 'R2', bucket_name: 'test-bucket' }],
+      queues: [{ binding: 'QUEUE', queue_name: 'my-queue' }],
+      services: [{ binding: 'SVC', service: 'other' }],
+      durable_objects: { bindings: [{ binding: 'DO', class_name: 'MyDO' }] },
+      ai: { binding: 'AI' },
+      browser_rendering: { binding: 'BROWSER' },
+      analytics_engine_datasets: [{ binding: 'AE', dataset: 'test' }],
+      workflows: [{ binding: 'WF', name: 'test' }],
+      assets: { binding: 'ASSETS' },
+      version_metadata: { binding: 'META' },
       triggers: { crons: ['0 */6 * * *'] },
+      placement: { mode: 'smart' },
+      tags: ['production'],
+      logpush: true,
     })
     expect(result.name).toBe('full-worker')
     expect(result.main).toBe('src/index.js')
     expect(result.compatibilityDate).toBe('2026-07-01')
     expect(result.compatibilityFlags).toEqual(['nodejs_compat'])
-    expect(result.bindings).toHaveLength(4)
+    expect(result.bindings).toHaveLength(13)
     expect(result.triggers?.crons).toEqual(['0 */6 * * *'])
+    expect(result.placement).toEqual({ mode: 'smart' })
+    expect(result.tags).toEqual(['production'])
+    expect(result.logpush).toBe(true)
   })
 })

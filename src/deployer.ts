@@ -1,7 +1,7 @@
 import { CFAccount } from './api'
 import { Logger } from './logger'
 import { validateConfig } from './parser'
-import { DeployRequest, Binding, DeployType } from './types'
+import { DeployRequest, Binding, SecretTextBinding, DeployType } from './types'
 
 export function detectType(config: any, files: Record<string, string>): DeployType {
   if (config.main) return 'worker'
@@ -16,8 +16,8 @@ export async function handleDeploy(req: DeployRequest, logger: Logger): Promise<
   let tokenInfo: any
   try {
     tokenInfo = await account.verifyToken()
-  } catch (e: any) {
-    logger.error(`Token invalid: ${e.message}`)
+  } catch (e: unknown) {
+    logger.error(`Token invalid: ${e instanceof Error ? e.message : String(e)}`)
     return
   }
   logger.success(`Token valid, status: ${tokenInfo.status}`)
@@ -31,8 +31,9 @@ export async function handleDeploy(req: DeployRequest, logger: Logger): Promise<
   }
   logger.info(`Loaded ${Object.keys(req.files).length} file(s)`)
 
-  if (req.entryPoint?.match(/\.tsx?$/)) {
-    logger.error(`Entry file "${req.entryPoint}" is TypeScript. Cloudflare Workers cannot compile TS. Please provide a pre-compiled JS entry.`)
+  const mainFile = req.entryPoint || req.config?.main
+  if (mainFile?.match(/\.tsx?$/)) {
+    logger.error(`Entry file "${mainFile}" is TypeScript. Cloudflare Workers cannot compile TS. Please provide a pre-compiled JS entry.`)
     return
   }
 
@@ -45,28 +46,27 @@ export async function handleDeploy(req: DeployRequest, logger: Logger): Promise<
 
 async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logger): Promise<void> {
   const config = validateConfig(req.config)
-  const bindings: Binding[] = [...(config.bindings || [])]
-
-  for (const b of bindings) {
-    if (b.type === 'kv_namespace' && !b.namespace_id) {
-      const bindingName = b.name as string
+  const bindings: Binding[] = await Promise.all((config.bindings || []).map(async (b) => {
+    const nb = { ...b }
+    if (nb.type === 'kv_namespace' && !nb.namespace_id) {
+      const bindingName = nb.name as string
       const namespaceName = `${config.name}-${bindingName.toLowerCase()}`
       logger.info(`Creating KV namespace: ${namespaceName}...`)
       let id = await account.findKVNamespace(namespaceName)
       if (!id) id = await account.createKVNamespace(namespaceName)
-      b.namespace_id = id
+      nb.namespace_id = id
       logger.success(`KV namespace ready: ${bindingName}`)
     }
-    if (b.type === 'd1' && !b.id) {
-      const dbName = b.database_name as string
+    if (nb.type === 'd1' && !nb.id) {
+      const dbName = nb.database_name as string
       logger.info(`Creating D1 database: ${dbName}...`)
       let dbId = await account.findD1Database(dbName)
       if (!dbId) dbId = await account.createD1Database(dbName)
-      b.id = dbId
+      nb.id = dbId
       logger.success(`D1 database ready: ${dbName}`)
     }
-    if (b.type === 'r2_bucket' && !b.namespace_id) {
-      const bucketName = b.bucket_name as string
+    if (nb.type === 'r2_bucket' && !nb.namespace_id) {
+      const bucketName = nb.bucket_name as string
       logger.info(`Looking up R2 bucket: ${bucketName}...`)
       let id = await account.findR2Bucket(bucketName)
       if (!id) {
@@ -75,10 +75,10 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
       } else {
         logger.success(`R2 bucket found: ${bucketName}`)
       }
-      b.namespace_id = id
+      nb.namespace_id = id
     }
-    if (b.type === 'queue' && !b.namespace_id) {
-      const queueName = b.queue_name as string
+    if (nb.type === 'queue' && !nb.namespace_id) {
+      const queueName = nb.queue_name as string
       logger.info(`Looking up Queue: ${queueName}...`)
       let id = await account.findQueue(queueName)
       if (!id) {
@@ -87,13 +87,14 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
       } else {
         logger.success(`Queue found: ${queueName}`)
       }
-      b.namespace_id = id
+      nb.namespace_id = id
     }
-  }
+    return nb
+  }))
 
   if (req.secrets) {
     for (const [key, val] of Object.entries(req.secrets)) {
-      bindings.push({ type: 'secret_text', name: key, text: val } as any)
+      bindings.push({ type: 'secret_text', name: key, text: val } satisfies SecretTextBinding)
     }
   }
 
@@ -101,14 +102,13 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
   const workerName = `${req.projectName}${envSuffix}`
 
   try {
-    const url = await account.deployWorker(workerName, config, req.files, bindings, logger)
+    await account.deployWorker(workerName, config, req.files, bindings, logger)
     logger.complete({
-      url: `https://${url}`,
-      env: req.env || 'production',
       name: workerName,
+      env: req.env || 'production',
     })
-  } catch (e: any) {
-    logger.error(`Deploy failed: ${e.message}`)
+  } catch (e: unknown) {
+    logger.error(`Deploy failed: ${e instanceof Error ? e.message : String(e)}`)
   }
 }
 
@@ -131,7 +131,7 @@ async function deployPages(account: CFAccount, req: DeployRequest, logger: Logge
       env: 'production',
       name: projectName,
     })
-  } catch (e: any) {
-    logger.error(`Pages deploy failed: ${e.message}`)
+  } catch (e: unknown) {
+    logger.error(`Pages deploy failed: ${e instanceof Error ? e.message : String(e)}`)
   }
 }

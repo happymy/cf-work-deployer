@@ -295,7 +295,7 @@ deployBtn.addEventListener('click', async () => {
         try {
           const entry = JSON.parse(line)
           log(entry.message || JSON.stringify(entry.payload || ''), entry.type)
-        } catch { }
+        } catch (e) { console.warn('Log parse:', e) }
       }
     }
   } catch (e) {

@@ -37,7 +37,7 @@ export function validateConfig(config: any): DeployConfig {
   }
   if (Array.isArray(config.durable_objects?.bindings)) {
     for (const doBinding of config.durable_objects.bindings) {
-      const b: Binding = { type: 'durable_object_namespace', name: doBinding.binding, class_name: doBinding.class_name }
+      const b: Binding = { type: 'durable_object_namespace', name: doBinding.name || doBinding.binding, class_name: doBinding.class_name }
       if (doBinding.script_name) b.script_name = doBinding.script_name
       bindings.push(b)
     }
@@ -95,7 +95,6 @@ export function validateConfig(config: any): DeployConfig {
     compatibilityFlags: config.compatibility_flags,
     bindings,
     triggers: config.triggers,
-    vars: config.vars,
     placement: config.placement,
     tags: config.tags,
     logpush: config.logpush,

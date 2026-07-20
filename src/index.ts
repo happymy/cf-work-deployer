@@ -39,13 +39,15 @@ function json(data: unknown, status = 200): Response {
 }
 
 async function handleVerifyToken(req: Request): Promise<Response> {
-  const body = await req.json() as { apiToken?: string }
+  let body: { apiToken?: string }
+  try { body = await req.json() as any } catch { return json({ error: 'Invalid JSON body' }, 400) }
   if (!body.apiToken) return json({ error: 'apiToken required' }, 400)
 
   try {
-    const res = await fetch('https://api.cloudflare.com/client/v4/tokens/verify', {
+    const res = await fetch('https://api.cloudflare.com/client/v4/user/tokens/verify', {
       headers: { Authorization: `Bearer ${body.apiToken}` },
     })
+    if (!res.ok) return json({ valid: false, error: `Token verify failed (${res.status})` })
     const result = await res.json() as any
     if (!result.success) return json({ valid: false, error: result.errors?.[0]?.message || 'Invalid token' })
 
@@ -55,8 +57,11 @@ async function handleVerifyToken(req: Request): Promise<Response> {
     const accountsRes = await fetch('https://api.cloudflare.com/client/v4/accounts', {
       headers: { Authorization: `Bearer ${body.apiToken}` },
     })
-    const accountsData = await accountsRes.json() as any
-    const account = accountsData.result?.[0]
+    let account: any = null
+    if (accountsRes.ok) {
+      const accountsData = await accountsRes.json() as any
+      account = accountsData.result?.[0]
+    }
 
     return json({
       valid: true,
@@ -64,13 +69,14 @@ async function handleVerifyToken(req: Request): Promise<Response> {
       accountId: account?.id || null,
       accountName: account?.name || null,
     })
-  } catch (e: any) {
-    return json({ valid: false, error: e.message }, 500)
+  } catch (e: unknown) {
+    return json({ valid: false, error: e instanceof Error ? e.message : String(e) }, 500)
   }
 }
 
 async function handleDeployRequest(req: Request): Promise<Response> {
-  const deployReq = await req.json() as DeployRequest
+  let deployReq: DeployRequest
+  try { deployReq = await req.json() as any } catch { return json({ error: 'Invalid JSON body' }, 400) }
 
   if (!deployReq.apiToken) return json({ error: 'apiToken required' }, 400)
   if (!deployReq.projectName) return json({ error: 'projectName required' }, 400)
@@ -86,8 +92,8 @@ async function handleDeployRequest(req: Request): Promise<Response> {
   ;(async () => {
     try {
       await handleDeploy(deployReq, logger)
-    } catch (e: any) {
-      logger.error(`Unexpected error: ${e.message}`)
+    } catch (e: unknown) {
+      logger.error(`Unexpected error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       await writer.close()
     }
@@ -102,7 +108,8 @@ async function handleDeployRequest(req: Request): Promise<Response> {
 }
 
 async function handleVersions(req: Request): Promise<Response> {
-  const body = await req.json() as { apiToken?: string; projectName?: string; type?: string }
+  let body: { apiToken?: string; projectName?: string; type?: string }
+  try { body = await req.json() as any } catch { return json({ error: 'Invalid JSON body' }, 400) }
   if (!body.apiToken) return json({ error: 'apiToken required' }, 400)
   if (!body.projectName) return json({ error: 'projectName required' }, 400)
 
@@ -114,15 +121,14 @@ async function handleVersions(req: Request): Promise<Response> {
     }
     const versions = await account.listWorkerVersions(body.projectName)
     return json({ versions })
-  } catch (e: any) {
-    return json({ error: e.message }, 500)
+  } catch (e: unknown) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 500)
   }
 }
 
 async function handleRollback(req: Request): Promise<Response> {
-  const body = await req.json() as {
-    apiToken?: string; projectName?: string; versionId?: string; type?: string
-  }
+  let body: { apiToken?: string; projectName?: string; versionId?: string; type?: string }
+  try { body = await req.json() as any } catch { return json({ error: 'Invalid JSON body' }, 400) }
   if (!body.apiToken) return json({ error: 'apiToken required' }, 400)
   if (!body.projectName) return json({ error: 'projectName required' }, 400)
   if (!body.versionId) return json({ error: 'versionId required' }, 400)
@@ -135,8 +141,8 @@ async function handleRollback(req: Request): Promise<Response> {
     const account = new CFAccount(body.apiToken)
     await account.rollbackWorker(body.projectName, body.versionId)
     return json({ success: true, message: `Rolled back to version ${body.versionId}` })
-  } catch (e: any) {
-    return json({ error: e.message }, 500)
+  } catch (e: unknown) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 500)
   }
 }
 
@@ -168,8 +174,8 @@ export default {
           case '/api/rollback':
             return handleRollback(req)
         }
-      } catch (e: any) {
-        return json({ error: `Internal error: ${e.message}` }, 500)
+      } catch (e: unknown) {
+        return json({ error: `Internal error: ${e instanceof Error ? e.message : String(e)}` }, 500)
       }
     }
 

@@ -7,7 +7,7 @@ export function parseRepoUrl(url) {
 
 export async function fetchFileTree(owner, repo, branch) {
   const url = `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`
-  const res = await fetch(url)
+  const res = await fetch(url, { headers: { 'User-Agent': 'cf-work-deployer' } })
   if (!res.ok) {
     if (res.status === 404) throw new Error(`Repository or branch not found: ${owner}/${repo} @ ${branch}`)
     if (res.status === 403) throw new Error('GitHub API rate limit exceeded (60 req/h unauthenticated)')

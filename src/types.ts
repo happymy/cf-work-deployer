@@ -1,3 +1,9 @@
+export interface SecretTextBinding {
+  type: 'secret_text'
+  name: string
+  text: string
+}
+
 export type BindingType =
   | 'plain_text' | 'secret_text'
   | 'kv_namespace' | 'r2_bucket' | 'd1' | 'queue'
@@ -19,7 +25,6 @@ export interface DeployConfig {
   compatibilityFlags?: string[]
   bindings: Binding[]
   triggers?: { crons: string[] }
-  vars?: Record<string, string>
   placement?: { mode: string }
   tags?: string[]
   logpush?: boolean

@@ -3,7 +3,7 @@ import { Binding, DeployConfig } from './types'
 const API_BASE = 'https://api.cloudflare.com/client/v4'
 
 export function buildMultipart(parts: Array<{ name: string; contentType: string; data: string; filename?: string }>) {
-  const boundary = '----CfWorkerDeployer' + Math.random().toString(36).slice(2, 10)
+  const boundary = '----CfWorkerDeployer' + (Math.random().toString(36).slice(2, 10) || '0')
   const lines: string[] = []
   for (const p of parts) {
     lines.push(`--${boundary}`)
@@ -39,6 +39,11 @@ export class CFAccount {
         ...init?.headers as Record<string, string>,
       },
     })
+    if (!res.ok) {
+      const err = new Error(`CF API error: ${res.status} for ${path}`) as any
+      err.status = res.status
+      throw err
+    }
     const body = await res.json() as any
     if (!body.success) {
       const err = body.errors?.[0]
@@ -64,9 +69,10 @@ export class CFAccount {
   }
 
   async verifyToken(): Promise<{ id: string; status: string; policies: { permissionGroup: { name: string } }[] }> {
-    const res = await fetch(`${API_BASE}/tokens/verify`, {
+    const res = await fetch(`${API_BASE}/user/tokens/verify`, {
       headers: { Authorization: `Bearer ${this.apiToken}` },
     })
+    if (!res.ok) throw new Error(`Token verify failed (${res.status})`)
     const body = await res.json() as any
     if (!body.success) throw new Error(body.errors?.[0]?.message || 'Invalid token')
     return body.result
@@ -153,39 +159,34 @@ export class CFAccount {
   ): Promise<string> {
     const aid = await this.getAccountId()
 
+    const mainModule = config.main || 'index.js'
     const metadata: Record<string, any> = {
-      main_module: config.main || 'index.js',
+      main_module: mainModule,
       compatibility_date: config.compatibilityDate || '2026-07-01',
     }
     if (config.compatibilityFlags?.length) metadata.compatibility_flags = config.compatibilityFlags
     if (config.tags?.length) metadata.tags = config.tags
     if (config.placement) metadata.placement = config.placement
-    if (config.logpush !== undefined) metadata.logpush = { enabled: config.logpush }
+    if (config.logpush !== undefined) metadata.logpush = config.logpush
     if (config.tailConsumers?.length) metadata.tail_consumers = config.tailConsumers
     if (bindings.length) metadata.bindings = bindings
 
     const jsFiles = Object.entries(files).filter(([p]) => /\.m?js$/.test(p))
-    const modules: Array<{ name: string; content: string }> = []
-    for (const [path, content] of jsFiles) {
-      const modName = path === config.main ? '__main__' : path
-      modules.push({ name: modName, content })
-    }
 
     const parts: Array<{ name: string; contentType: string; data: string; filename?: string }> = [
       { name: 'metadata', contentType: 'application/json', data: JSON.stringify(metadata) },
     ]
-    for (const mod of modules) {
-      const filename = mod.name === '__main__' ? (config.main || 'worker.js').split('/').pop()! : mod.name.split('/').pop()!
+    for (const [path, content] of jsFiles) {
       parts.push({
-        name: mod.name,
+        name: path,
         contentType: 'application/javascript+module',
-        data: mod.content,
-        filename,
+        data: content,
+        filename: path.split('/').pop()!,
       })
     }
 
     const mp = buildMultipart(parts)
-    logger.info(`Uploading ${modules.length} module(s)...`)
+    logger.info(`Uploading ${jsFiles.length} module(s)...`)
     const res = await fetch(`${API_BASE}/accounts/${aid}/workers/scripts/${name}`, {
       method: 'PUT',
       headers: {
@@ -194,6 +195,10 @@ export class CFAccount {
       },
       body: mp.body,
     })
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      throw new Error(`Worker deploy failed (${res.status}): ${text.slice(0, 200)}`)
+    }
     const result = await res.json() as any
     if (!result.success) throw new Error(result.errors?.[0]?.message || 'Worker deploy failed')
     logger.success('Worker script uploaded')
@@ -206,8 +211,7 @@ export class CFAccount {
       logger.info(`Cron schedules set: ${config.triggers.crons.join(', ')}`)
     }
 
-    const subdomain = `${name}.${aid}.workers.dev`
-    return subdomain
+    return name
   }
 
   async listWorkerVersions(name: string): Promise<Array<{ id: string; number: number; createdOn: string }>> {
@@ -243,13 +247,15 @@ export class CFAccount {
 
   async findPagesProject(name: string): Promise<boolean> {
     const aid = await this.getAccountId()
-    try {
-      await this.cf(`/accounts/${aid}/pages/projects/${encodeURIComponent(name)}`)
-      return true
-    } catch (e: any) {
-      if (e.message?.includes('not found')) return false
-      throw e
+    const res = await fetch(`${API_BASE}/accounts/${aid}/pages/projects/${encodeURIComponent(name)}`, {
+      headers: { Authorization: `Bearer ${this.apiToken}` },
+    })
+    if (res.status === 404) return false
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as any
+      throw new Error(body.errors?.[0]?.message || `CF API error: ${res.status}`)
     }
+    return true
   }
 
   async createPagesProject(name: string): Promise<void> {
@@ -298,6 +304,10 @@ export class CFAccount {
         body: mp.body,
       }
     )
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      throw new Error(`Pages deploy failed (${res.status}): ${text.slice(0, 200)}`)
+    }
     const result = await res.json() as any
     if (!result.success) throw new Error(result.errors?.[0]?.message || 'Pages deploy failed')
     logger.success('Pages deployment created')
