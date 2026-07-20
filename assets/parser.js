@@ -10,7 +10,11 @@ export function parseToml(content) {
 
 export function parseJsonc(content) {
   try {
-    return JSON.parse(content)
+    const cleaned = content
+      .replace(/\/\/.*$/gm, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/,\s*([}\]])/g, '$1')
+    return JSON.parse(cleaned)
   } catch (e) {
     throw new Error(`JSONC parse error: ${e.message}`)
   }
@@ -39,37 +43,39 @@ export function scanSecrets(config, files) {
   return [...secrets]
 }
 
+const PERM_KEYS = {
+  'kv_namespaces': 'workers_kv_storage',
+  'r2_buckets': 'workers_r2',
+  'd1_databases': 'd1',
+  'queues': 'queues',
+  'ai': 'ai',
+  'analytics_engine_datasets': 'account_analytics',
+  'hyperdrive': 'hyperdrive',
+  'vectorize': 'vectorize',
+  'browser_rendering': 'browser_rendering',
+  'browser': 'browser',
+  'assets': 'assets',
+  'workflows': 'workflows',
+  'mtls_certificates': 'mtls_certificate',
+  'services': 'services',
+  'version_metadata': 'version_metadata',
+}
+
 export function getRequiredPermissions(config, deployType) {
   const permissions = [
     { key: 'user_details', type: 'read' },
   ]
 
   if (deployType === 'pages') {
-    permissions.push({ key: 'pages', type: 'edit' })
+    permissions.push({ key: 'page', type: 'edit' })
   } else {
     permissions.push({ key: 'workers_scripts', type: 'edit' })
   }
 
-  const checks = [
-    { key: 'kv_namespaces', perm: 'workers_kv_storage' },
-    { key: 'r2_buckets', perm: 'r2' },
-    { key: 'd1_databases', perm: 'd1' },
-    { key: 'queues', perm: 'queues' },
-    { key: 'durable_objects', perm: 'durable_objects' },
-    { key: 'ai', perm: 'ai' },
-    { key: 'analytics_engine_datasets', perm: 'analytics' },
-    { key: 'hyperdrive', perm: 'hyperdrive' },
-    { key: 'vectorize', perm: 'vectorize' },
-    { key: 'browser_rendering', perm: 'browser_rendering' },
-    { key: 'browser', perm: 'browser' },
-  ]
-
-  for (const { key, perm } of checks) {
-    if (config[key]) permissions.push({ key: perm, type: 'edit' })
+  for (const [configKey, permKey] of Object.entries(PERM_KEYS)) {
+    if (config[configKey]) permissions.push({ key: permKey, type: 'edit' })
   }
-  if (config.triggers?.crons?.length) permissions.push({ key: 'workers_schedules', type: 'edit' })
-  if (config.logpush) permissions.push({ key: 'logpush', type: 'edit' })
-  if (config.tail_consumers?.length) permissions.push({ key: 'workers_tail', type: 'edit' })
+  if (config.logpush) permissions.push({ key: 'logs', type: 'edit' })
 
   return permissions
 }
