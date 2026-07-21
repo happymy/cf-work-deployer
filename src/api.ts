@@ -161,7 +161,7 @@ export class CFAccount {
     if (config.placement) metadata.placement = config.placement
     if (config.logpush !== undefined) metadata.logpush = config.logpush
     if (config.tailConsumers?.length) metadata.tail_consumers = config.tailConsumers
-    if (config.migrations?.length) metadata.migrations = { steps: config.migrations }
+    if (config.migrations?.length) metadata.migrations = config.migrations
     if (bindings.length) metadata.bindings = bindings
 
     const jsFiles = Object.entries(files).filter(([p]) => /\.m?js$/.test(p))
