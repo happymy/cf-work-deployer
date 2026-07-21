@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+<div id="loading-overlay" style="position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9999;color:var(--muted);font-size:14px;transition:opacity .3s">Loading…</div>
+<script>document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{const o=document.getElementById('loading-overlay');if(o){o.style.opacity='0';setTimeout(()=>o.remove(),300)}},100)})</script>
 <div class="container">
 
   <header>

@@ -161,7 +161,7 @@ export class CFAccount {
     if (config.placement) metadata.placement = config.placement
     if (config.logpush !== undefined) metadata.logpush = config.logpush
     if (config.tailConsumers?.length) metadata.tail_consumers = config.tailConsumers
-    if (config.migrations?.length) metadata.migrations = config.migrations
+    if (config.migrations?.length) metadata.migrations = { steps: config.migrations }
     if (bindings.length) metadata.bindings = bindings
 
     const jsFiles = Object.entries(files).filter(([p]) => /\.m?js$/.test(p))
@@ -169,6 +169,7 @@ export class CFAccount {
     const parts: Array<{ name: string; contentType: string; data: string; filename?: string }> = [
       { name: 'metadata', contentType: 'application/json', data: JSON.stringify(metadata) },
     ]
+    const seen = new Set<string>()
     for (const [path, content] of jsFiles) {
       parts.push({
         name: path,
@@ -176,6 +177,17 @@ export class CFAccount {
         data: content,
         filename: path,
       })
+      seen.add(path)
+      const extLess = path.replace(/\.m?js$/, '')
+      if (extLess && !seen.has(extLess)) {
+        parts.push({
+          name: extLess,
+          contentType: 'application/javascript+module',
+          data: content,
+          filename: extLess,
+        })
+        seen.add(extLess)
+      }
     }
 
     const form = buildMultipart(parts)
