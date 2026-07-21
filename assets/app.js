@@ -295,6 +295,7 @@ deployBtn.addEventListener('click', async () => {
         try {
           const entry = JSON.parse(line)
           log(entry.message || JSON.stringify(entry.payload || ''), entry.type)
+          if (entry.type === 'complete') toast('部署成功！', 'success')
         } catch (e) { console.warn('Log parse:', e) }
       }
     }
