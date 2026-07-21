@@ -1,4 +1,4 @@
-import { parseRepoUrl, fetchFileTree, downloadAllFiles, fetchConfig } from './github.js'
+import { parseRepoUrl, fetchFileTree, downloadAllFiles, fetchConfig, fetchDefaultBranch } from './github.js'
 import { parseToml, parseJsonc, scanSecrets, getRequiredPermissions, buildTokenUrl, detectType, getBindingSummary } from './parser.js'
 
 const $ = s => document.querySelector(s)
@@ -97,7 +97,7 @@ function toast(msg, type = 'info') {
 /* Step 1 — Parse */
 parseBtn.addEventListener('click', async () => {
   const url = repoUrl.value.trim()
-  const br = branch.value.trim() || 'main'
+  let br = branch.value.trim()
   if (!url) { toast('Please enter a GitHub repository URL', 'error'); return }
 
   parseBtn.disabled = true
@@ -106,6 +106,16 @@ parseBtn.addEventListener('click', async () => {
 
   try {
     const { owner, repo } = parseRepoUrl(url)
+
+    if (!br) {
+      try {
+        br = await fetchDefaultBranch(owner, repo)
+        branch.value = br
+      } catch {
+        br = 'main'
+      }
+    }
+
     stateRepo = { owner, repo, branch: br }
 
     const cfg = await fetchConfig(owner, repo, br)
@@ -134,6 +144,8 @@ parseBtn.addEventListener('click', async () => {
     goToStep(2)
   } catch (e) {
     previewContent.innerHTML = `<div class="empty-state" style="color:var(--danger)">✗ ${escapeHtml(e.message)}</div>`
+    toast(e.message, 'error')
+    goToStep(2)
   }
   parseBtn.disabled = false
   parseBtn.textContent = 'Parse Config'

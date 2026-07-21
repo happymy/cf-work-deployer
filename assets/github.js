@@ -35,13 +35,25 @@ export async function downloadAllFiles(owner, repo, branch, tree) {
   return files
 }
 
+export async function fetchDefaultBranch(owner, repo) {
+  const url = `https://api.github.com/repos/${owner}/${repo}`
+  const res = await fetch(url, { headers: { 'User-Agent': 'cf-work-deployer' } })
+  if (!res.ok) throw new Error(`Failed to get repo info: ${res.status}`)
+  const data = await res.json()
+  return data.default_branch
+}
+
 export async function fetchConfig(owner, repo, branch) {
+  let lastErr
   for (const name of ['wrangler.toml', 'wrangler.jsonc']) {
     try {
       const content = await downloadFile(owner, repo, branch, name)
       const isJsonc = name.endsWith('.jsonc')
       return { name, content, isJsonc }
-    } catch { }
+    } catch (e) {
+      lastErr = e
+    }
   }
-  throw new Error('No wrangler.toml or wrangler.jsonc found in repository root')
+  const detail = lastErr ? (lastErr.message.match(/\d+/)?.[0] || lastErr.message) : ''
+  throw new Error(`No wrangler.toml on branch '${branch}' in ${owner}/${repo} (${detail})`)
 }

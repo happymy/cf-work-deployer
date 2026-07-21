@@ -101,8 +101,12 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
   const envSuffix = req.env && req.env !== 'production' ? `-${req.env}` : ''
   const workerName = `${req.projectName}${envSuffix}`
 
+  const mainFile = req.entryPoint || req.config?.main || 'index.js'
+  const entryContent = req.files[mainFile] || ''
+  const isServiceWorker = entryContent.includes('addEventListener(')
+
   try {
-    await account.deployWorker(workerName, config, req.files, bindings, logger)
+    await account.deployWorker(workerName, config, req.files, bindings, logger, isServiceWorker)
     logger.complete({
       name: workerName,
       env: req.env || 'production',

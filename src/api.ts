@@ -147,14 +147,19 @@ export class CFAccount {
     config: DeployConfig,
     files: Record<string, string>,
     bindings: Binding[],
-    logger: { info: (m: string) => void; success: (m: string) => void }
+    logger: { info: (m: string) => void; success: (m: string) => void },
+    isServiceWorker = false
   ): Promise<string> {
     const aid = await this.getAccountId()
 
     const mainModule = config.main || 'index.js'
     const metadata: Record<string, any> = {
-      main_module: mainModule,
       compatibility_date: config.compatibilityDate || '2026-07-01',
+    }
+    if (isServiceWorker) {
+      metadata.body_part = mainModule
+    } else {
+      metadata.main_module = mainModule
     }
     if (config.compatibilityFlags?.length) metadata.compatibility_flags = config.compatibilityFlags
     if (config.tags?.length) metadata.tags = config.tags
@@ -164,29 +169,34 @@ export class CFAccount {
     if (config.migrations?.length) metadata.migrations = { steps: config.migrations }
     if (bindings.length) metadata.bindings = bindings
 
-    const jsFiles = Object.entries(files).filter(([p]) => /\.m?js$/.test(p))
+    const jsFiles = isServiceWorker
+      ? ([[mainModule, files[mainModule]]] as const).filter(([_, c]) => c)
+      : Object.entries(files).filter(([p]) => /\.m?js$/.test(p))
 
     const parts: Array<{ name: string; contentType: string; data: string; filename?: string }> = [
       { name: 'metadata', contentType: 'application/json', data: JSON.stringify(metadata) },
     ]
     const seen = new Set<string>()
+    const jsContentType = isServiceWorker ? 'application/javascript' : 'application/javascript+module'
     for (const [path, content] of jsFiles) {
       parts.push({
         name: path,
-        contentType: 'application/javascript+module',
+        contentType: jsContentType,
         data: content,
         filename: path,
       })
       seen.add(path)
-      const extLess = path.replace(/\.m?js$/, '')
-      if (extLess && !seen.has(extLess)) {
-        parts.push({
-          name: extLess,
-          contentType: 'application/javascript+module',
-          data: content,
-          filename: extLess,
-        })
-        seen.add(extLess)
+      if (!isServiceWorker) {
+        const extLess = path.replace(/\.m?js$/, '')
+        if (extLess && !seen.has(extLess)) {
+          parts.push({
+            name: extLess,
+            contentType: jsContentType,
+            data: content,
+            filename: extLess,
+          })
+          seen.add(extLess)
+        }
       }
     }
 
