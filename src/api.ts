@@ -199,7 +199,7 @@ export class CFAccount {
     })
     if (!res.ok) {
       const text = await res.text().catch(() => '')
-      throw new Error(`Worker deploy failed (${res.status}): ${text.slice(0, 200)}`)
+      throw new Error(`Worker deploy failed (${res.status}): ${text}`)
     }
     const result = await res.json() as any
     if (!result.success) throw new Error(result.errors?.[0]?.message || 'Worker deploy failed')
@@ -305,7 +305,7 @@ export class CFAccount {
     )
     if (!res.ok) {
       const text = await res.text().catch(() => '')
-      throw new Error(`Pages deploy failed (${res.status}): ${text.slice(0, 200)}`)
+      throw new Error(`Pages deploy failed (${res.status}): ${text}`)
     }
     const result = await res.json() as any
     if (!result.success) throw new Error(result.errors?.[0]?.message || 'Pages deploy failed')
