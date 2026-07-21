@@ -1,4 +1,4 @@
-import { parse } from 'smol-toml'
+import { parse } from './smol-toml.js'
 
 export function parseToml(content) {
   try {
