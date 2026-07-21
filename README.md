@@ -1,249 +1,313 @@
 # cf-work-deployer
 
-Cloudflare Workers 的 Web 版 wrangler。从公开 GitHub 仓库读取代码和配置，通过 Cloudflare API 完成 Worker / Pages 部署，无需本地安装 CLI。
+把 GitHub 上的代码一键部署到 Cloudflare Workers，**不用装任何软件**。
 
-灵感来源于 [BPB-Wizard](https://github.com/bia-pain-bache/BPB-Wizard)。
+---
 
-## 功能
+## 这是什么？
 
-- **Worker 部署** — 多模块上传、KV/D1/R2/Queue 等 18+ 种 binding、Cron Triggers、Secrets
-- **Pages 部署** — Direct Upload 静态资产 + `_worker.js`
-- **自动类型检测** — 根据 `main` 和文件内容判断 Worker 或 Pages
-- **配置解析** — 支持 `wrangler.toml` 和 `wrangler.jsonc`
-- **Token 引导** — 按绑定类型动态生成最小权限 Token 链接
-- **流式日志** — 实时输出部署过程
-- **多环境** — 同一仓库部署到不同环境（production/staging/dev）
-- **版本回滚** — 查看历史版本并一键回滚
-- **速率限制** — API 端点 10 req/min 保护
+你有一个 Cloudflare 账号，你在 GitHub 上找到一个好用的项目（比如代理工具、机器人、API 服务），你想把它部署到 Cloudflare 上让别人能用。
 
-## 快速开始
+传统做法：装 Node.js、装 wrangler CLI、配环境、手动上传……很麻烦。
 
-```
-npm install
-npm run dev
-```
+这个工具帮你省掉这些步骤：
+1. 输入 GitHub 仓库地址
+2. 创建一个 Cloudflare API 令牌（就像密码一样）
+3. 点一下部署
 
-浏览器打开 `http://localhost:8787`，按步骤操作即可。
+剩下的它自动完成。
 
-## 部署到 Cloudflare
+---
 
-```
-npm run deploy
-```
+## 快速上手（4 步）
 
-部署后，访问你的 Workers 域名。
+### 第一步：打开页面
 
-> **你也可以 Fork 后直接部署**，无需本地运行。
+打开 https://dp.heipi.dpdns.org/
 
-## 详细使用方法
+你会看到一个分步引导页面。只需要跟着数字 1 → 2 → 3 → 4 走就行。
 
-### 第一步：准备 GitHub 仓库
+---
 
-确保你的仓库是**公开的**，且根目录包含 `wrangler.toml` 或 `wrangler.jsonc`：
+### 第二步：填入仓库信息
 
-```toml
-# wrangler.toml 示例
-name = "my-worker"
-main = "src/index.js"
-compatibility_date = "2026-07-01"
+在页面第一步（Source）中：
 
-[[kv_namespaces]]
-binding = "KV"
-id = ""
+1. **GitHub 仓库 URL** — 输入你想部署的 GitHub 仓库地址，比如 `https://github.com/cloudflare/worker-template`
+2. **Branch（分支）** — 留空即可，工具会自动检测默认分支
+3. **Deploy Type（部署类型）** — 选 "Auto Detect" 让工具自动判断
+4. 点击 **Parse Config**
 
-[[d1_databases]]
-binding = "DB"
-database_name = "my-database"
-database_id = ""
+工具会去 GitHub 下载你的代码和配置文件，然后展示一个预览页面，告诉你这个项目用了哪些功能（比如有没有用到数据库、KV 存储等）。
 
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "my-bucket"
+> **要求：** 仓库必须是**公开的**，且根目录包含 `wrangler.toml` 或 `wrangler.jsonc` 配置文件。
 
-[[queues]]
-binding = "QUEUE"
-queue_name = "my-queue"
+---
 
-[triggers]
-crons = ["0 */6 * * *"]
+### 第三步：创建 API 令牌
 
-[vars]
-API_KEY = "your-api-key"
-```
+Cloudflare API 令牌就像是"授权凭证"，告诉 Cloudflare "这个工具可以用我的账号部署代码"。
 
-> `database_id`、`id` 等可为空，部署时自动创建或按名称查找。
+在页面第三步（Token）中：
 
-### 第二步：打开部署页面 & 解析配置
+> **先确保你已经登录了 Cloudflare 账号**（https://dash.cloudflare.com），否则创建令牌时会让你登录。
 
-1. 浏览器打开 `http://localhost:8787`（本地）或你的 Workers 域名
-2. 输入 **GitHub 仓库 URL**（如 `https://github.com/user/repo`）
-3. 选择 **部署方式**：Auto（自动检测）、Worker、Pages
-4. 选择 **环境**（production / staging / dev）
-5. 可选：输入 **分支名**（默认 `main`）
-6. 点击 **Parse Config** 解析配置
-7. 确认绑定摘要和所需 Token 权限列表
+1. 点击 **Create Token** 按钮
+2. 浏览器会自动打开 Cloudflare 的令牌创建页面，需要的权限已经帮你勾选好了
+3. 滑动到页面底部，点击 **Continue to Summary**
+4. 再点击 **Create Token**
+5. 复制生成的令牌（一串很长的字符）—— **重要：关掉页面后就看不到了，记得保存好**
 
-### 第三步：创建 API Token
+然后：
+6. 把令牌粘贴到页面的 **API Token** 输入框中
+7. 点击 **Verify Token** 验证是否有效
+8. **Project Name** 一般会自动填好，你也可以自己改
 
-**方法一（推荐）：自动预填权限**
-1. 点击页面上的 **Create Token ▶** 按钮
-2. 浏览器自动打开 Cloudflare API Token 页面，所需权限已预填
-3. 滑动到底部点击 **Continue to Summary** → **Create Token**
-4. 复制 Token（**关闭页面后不再显示**）
-
-**方法二：手动创建**
-1. 打开 <https://dash.cloudflare.com/profile/api-tokens>
-2. 点击 **Create Token** → **Create Custom Token**
-3. 参考步骤二中页面提示的权限列表，逐项添加
-4. 点击 **Continue to Summary** → **Create Token**
-5. 复制 Token
+---
 
 ### 第四步：部署
 
-1. 粘贴 **API Token** 到输入框
-2. 点击 **Verify Token** 验证权限
-3. 输入所需 Secrets（如有）
-4. 点击 **Deploy** 开始部署，实时查看日志
+在页面第四步（Deploy）中：
 
-### 第五步：查看版本与回滚
+1. 点击 **Deploy** 按钮
+2. 右侧会实时显示部署日志，告诉你正在做什么
+3. 如果出现错误，日志下面会显示蓝色的提示文字，告诉你可能的原因和解决方法
+4. 部署成功后会弹出一个醒目的成功提示
 
-1. 部署完成后，点击 **List Versions**
-2. 列表显示所有历史版本号和时间
-3. 点击版本旁的 **Rollback** 一键回滚到该版本
+部署完成后，你的代码就已经跑在 Cloudflare 的服务器上了！
 
-> 仅 Worker 支持回滚，Pages 暂不支持。
+- **Worker**：访问 `https://你的项目名.你的用户名.workers.dev`
+- **Pages**：访问 `https://你的项目名.pages.dev`
 
-## 配置参考
+---
 
-### 支持的 Binding 类型
+## 常见问题
 
-| TOML 配置 | Binding 类型 | 说明 |
-|-----------|-------------|------|
-| `kv_namespaces` | kv_namespace | KV 命名空间 |
-| `d1_databases` | d1 | D1 数据库 |
-| `r2_buckets` | r2_bucket | R2 存储桶 |
-| `queues` | queue | 队列 |
-| `services` | service | Service 绑定 |
-| `durable_objects.bindings` | durable_object_namespace | Durable Object |
-| `ai` | ai | Workers AI |
-| `browser` / `browser_rendering` | browser_rendering | Browser Rendering |
-| `analytics_engine_datasets` | analytics_engine | Analytics Engine |
-| `workflows` | workflows | Workflows |
-| `hyperdrive` | hyperdrive | Hyperdrive |
-| `vectorize` | vectorize | Vectorize |
-| `mtls_certificates` | mtls_certificate | mTLS 证书 |
-| `assets` | assets | 静态资产 |
-| `version_metadata` | version_metadata | 版本元数据 |
+### 需要准备什么？
 
-### 自动资源管理
+- 一个 **GitHub 账号**（仓库必须是公开的）
+- 一个 **Cloudflare 账号**（免费版就行）
+- 一个浏览器
 
-部署时，系统自动按名称查找或创建以下资源（无需手动创建）：
+### 部署后怎么更新？
 
-- **KV Namespace** — 按 `binding` 名查找，不存在则创建
-- **D1 Database** — 按 `database_name` 查找，不存在则创建
-- **R2 Bucket** — 按 `bucket_name` 查找，不存在则创建
-- **Queue** — 按 `queue_name` 查找，不存在则创建
+重新走一遍上面的流程即可，会覆盖之前的版本。
 
-## 脚本
+### 怎么回滚到旧版本？
 
-| 命令 | 说明 |
-|------|------|
-| `npm run dev` | 本地开发 (localhost:8787) |
-| `npm run deploy` | 部署到 Cloudflare Workers |
-| `npm run typecheck` | TypeScript 类型检查 |
-| `npx vitest run` | 运行测试 |
-| `npx vitest` | Watch 模式运行测试 |
+部署后点击 **List Versions**，可以看到所有历史版本，点击版本旁边的 **Rollback** 一键回滚。
 
-## 开发
+### 出现错误怎么办？
 
-```
-npm install
-npm run dev
-```
+部署日志会显示具体错误信息。如果看到蓝色的提示文字，阅读它——那会告诉你可能的原因。常见情况：
 
-项目结构：
+| 问题 | 解决方法 |
+|------|---------|
+| "Token invalid" | API 令牌无效，重新创建一个 |
+| "Repository or branch not found" | 检查仓库地址和分支名是否正确 |
+| "No wrangler.toml" | 仓库根目录缺少配置文件 |
+| GitHub API 限速 | 免费 GitHub 每分钟只能请求 60 次，等一分钟再试 |
+| "Deploy failed (412)" | 检查 Cloudflare 账号是否支持 Workers 功能 |
 
-```
-src/
-├── index.ts       # Worker 入口，HTTP 路由
-├── api.ts         # CFAccount — Cloudflare API 封装
-├── deployer.ts    # 部署引擎（Worker + Pages）
-├── parser.ts      # wrangler.toml/jsonc 配置解析
-├── logger.ts      # 流式日志
-└── types.ts       # 类型定义
-assets/
-├── index.html     # 前端 UI
-├── app.js         # 前端逻辑
-├── parser.js      # 前端配置解析 & 权限检测
-└── styles.css     # 样式
-tests/
-└── unit/
-    ├── parser.test.ts
-    ├── deployer.test.ts
-    └── api.test.ts
-```
+---
 
-## 与 Wrangler CLI 对比
+## 进阶用法
 
-本工具直接使用 [Cloudflare Script Upload API (multipart/form-data)](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)，不走 wrangler 管道，具有不同的权衡。
+### 多环境部署
 
-| 功能 | Wrangler | cf-work-deployer |
-|------|----------|-----------------|
-| **部署方式** | esbuild 打包后上传 | 直接接收预编译 JS 上传 |
-| **本地开发** | `wrangler dev` 完整开发服务器 | ❌ 数据面 API，无开发服务器 |
-| **migrations** (DO SQLite) | ✅ 自动处理 | ✅ v1.1.0 已支持 |
-| **assets** (静态资产) | ✅ 支持 | ❌ 不支持 |
-| **observability** | ✅ 通过 wrangler.toml 配置 | ❌ 需用户手动配置 |
-| **vpc_service 绑定** | ✅ 支持 | ✅ 支持 |
-| **service entrypoint** | ✅ 支持命名 entrypoint | ✅ 支持 |
-| **annotations / limits** | ✅ 支持 | ❌ 不支持 |
-| **自定义域名/路由** | `wrangler.toml` 配置 | ❌ 不支持 |
-| **私有仓库** | 本地文件系统 | ❌ 仅公开 GitHub 仓库 |
-| **WebSocket UI 测试** | 提供 | ❌ 不支持 |
-| **Pages `/functions`** | Wrangler 编译 | ❌ 仅 Direct Upload |
+部署时可以选择环境（production / staging / dev），同一个项目可以部署到不同环境。
 
-### 元数据字段覆盖
+### Secrets（环境变量）
 
-参考官方 [multipart-upload-metadata](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/) 文档。
+如果项目配置了 Secrets，部署时页面会自动显示输入框，让你填写密钥值。
 
-| 字段 | 官方 API 支持 | cf-work-deployer |
-|------|-------------|-----------------|
-| `main_module` | ✅ required | ✅ |
-| `compatibility_date` | ✅ optional | ✅ 默认 `2026-07-01` |
-| `compatibility_flags` | ✅ optional | ✅ |
-| `bindings` (18 种) | ✅ optional | ✅ |
-| `placement` | ✅ optional | ✅ |
-| `tags` | ✅ optional | ✅ |
-| `logpush` | ✅ optional | ✅ |
-| `tail_consumers` | ✅ optional | ✅ |
-| `migrations` | ✅ optional (Script API) | ✅ v1.1.0 |
-| `assets` / `keep_assets` | ✅ optional | ❌ |
-| `annotations` | ✅ optional | ❌ |
+### 版本管理
 
-> `observability`、`limits`、`assets` 非 multipart metadata 字段，需通过其他 API 端点（如 Script PATCH）或 dashboard 配置。
+部署后可以查看所有历史版本，支持一键回滚。
+
+### 自动资源创建
+
+如果配置里用到了 KV、D1 数据库、R2 存储等，工具会自动帮你创建（按名称查找，不存在则新建）。
+
+---
 
 ## 局限性
 
-### 不支持的功能
+- **仅支持公开仓库** — 私有仓库无法访问
+- **不支持 TypeScript** — 需要先编译成 JS 再部署
+- **大仓库可能超内存** — Workers 有 128MB 内存限制
+- **不支持自定义域名/路由** — 需在 Cloudflare Dashboard 手动配置
+- **不支持 Pages `/functions`** — 仅支持静态文件上传
 
-| 功能 | 原因 | 替代方案 |
-|------|------|---------|
-| **私有仓库** | 仅使用 GitHub public API | 无 |
-| **自定义域名/路由** | 需通过 `routes` 或 `workers.dev` 路由 API 单独配置 | 在 CF Dashboard 手动添加路由 |
-| **Worker + `assets` 混合** | `assets` 是独立 metadata 字段，与 multipart 格式存在兼容限制 | 在 `wrangler.toml` 中配置后通过 wrangler CLI 部署 |
-| **`observability`** | 非 multipart metadata 字段 | 通过 CF Dashboard 或 PATCH API 配置 |
-| **`annotations`** | 不支持版本注释 | 无 |
-| **`vpc_service` 绑定** | 未实现 | 使用 wrangler CLI |
-| **service `entrypoint`** | 不支持命名 entrypoint | 使用 wrangler CLI |
-| **WebSocket 类 UI 测试** | 部署器无内置 WebSocket 客户端 | 部署后用独立测试工具 |
-| **Pages `/functions`** | 仅支持 Direct Upload，`/functions` 需 Wrangler 编译 | 使用 wrangler CLI |
+---
 
-### 已知限制
+## 自己搭建
 
-- **TypeScript 入口** — Cloudflare Workers 运行时不能编译 TS，需用户预编译为 JS 后再部署
-- **大仓库** — 所有文件下载到 Worker 内存，大仓库（>100MB 代码）可能触达 Workers 内存限制（128MB）
-- **Secrets 明文传输** — Secret 值通过前端 JS 发送到 API，虽走 HTTPS 但用户需知晓（不在服务端落盘）
-- **分页** — `versions` / `deployments` 查询仅返回前 100 条（API 默认限制）
-- **migrations 格式** — 使用旧版 multipart 上传 API，migrations 需 `{ steps: [...] }` 对象格式，与新版 JSON API 的裸数组不同
-- **同时部署** — 两个用户部署同一 Worker 时，后者可能覆盖前者（无并发锁）
-- **CommonJS 模块** — 不支持 `require()` 语法，仅支持 ES Module (`import`/`export`) 和 Service Worker (`addEventListener`) 格式。Service Worker 格式自动检测，使用 `body_part` 元数据上传
+如果你想自己部署这个工具：
+
+```
+npm install
+npm run dev      # 本地运行
+npm run deploy   # 部署到 Cloudflare
+```
+
+详细的项目结构和技术说明见下方。
+
+---
+
+<details>
+<summary>技术细节（点开查看）</summary>
+
+## 自己部署（详细步骤）
+
+如果你想自己搭建这个工具的实例，跟着下面做。
+
+### 前提条件
+
+- 已安装 [Node.js](https://nodejs.org/)（建议 18 或更高版本）
+- 已安装 [Git](https://git-scm.com/)
+- 一个 Cloudflare 账号（免费版即可）
+
+### 第一步：下载源码
+
+```bash
+git clone https://github.com/happymy/cf-work-deployer.git
+cd cf-work-deployer
+```
+
+### 第二步：安装依赖
+
+```bash
+npm install
+```
+
+### 第三步：本地运行测试
+
+```bash
+npm run dev
+```
+
+打开浏览器访问 `http://localhost:8787`，看看页面能不能正常显示。如果可以，说明环境没问题。
+
+### 第四步：修改配置（可选）
+
+编辑 `wrangler.toml`：
+
+```toml
+name = "cf-work-deployer"          # 你的项目名，可以改成你想要的
+main = "src/index.ts"              # 入口文件，不用改
+compatibility_date = "2026-07-20"  # 保持最新日期
+compatibility_flags = ["nodejs_compat"]
+assets = { directory = "./assets" } # 前端页面文件目录
+```
+
+### 第五步：编译并部署
+
+```bash
+npm run deploy
+```
+
+部署工具会自动：
+1. 用 esbuild 编译 TypeScript 源码
+2. 上传编译后的 Worker 脚本到 Cloudflare
+3. 上传 `assets/` 目录下的静态文件（HTML/CSS/JS）
+4. 分配一个 `*.workers.dev` 域名
+
+部署完成后会显示类似这样的地址：
+
+```
+https://cf-work-deployer.xxxx.workers.dev
+```
+
+### 第六步：绑定自定义域名（可选）
+
+1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com)
+2. 进入 Workers 和 Pages → 找到你刚部署的项目
+3. 进入 **Triggers** → **Custom Domains**
+4. 点击 **Add Custom Domain**，输入你的域名（如 `dp.heipi.dpdns.org`）
+5. 按照提示完成 DNS 配置即可
+
+之后就可以用自定义域名访问了。
+
+### 更新部署
+
+如果源码有更新，只需要重新运行：
+
+```bash
+git pull          # 拉取最新代码
+npm install       # 更新依赖（如果有新的）
+npm run deploy    # 重新部署
+```
+
+## 项目结构
+
+```
+cf-work-deployer/
+├── src/                    # TypeScript 源码（Worker 后端）
+│   ├── index.ts            # 入口文件，HTTP 路由分发
+│   ├── api.ts              # Cloudflare API 封装（部署、查询、回滚等）
+│   ├── deployer.ts         # 部署逻辑（Worker + Pages）
+│   ├── parser.ts           # wrangler 配置解析（TOML/JSONC）
+│   ├── logger.ts           # 流式日志
+│   └── types.ts            # 类型定义
+├── assets/                 # 静态文件（前端页面）
+│   ├── index.html          # 主页面
+│   ├── app.js              # 前端交互逻辑
+│   ├── parser.js           # 前端配置解析和权限检测
+│   ├── github.js           # GitHub API 调用
+│   ├── smol-toml.js        # TOML 解析库
+│   └── styles.css           # 样式
+├── tests/                  # 测试
+│   └── unit/
+│       ├── api.test.ts
+│       ├── deployer.test.ts
+│       └── parser.test.ts
+├── wrangler.toml           # Cloudflare Workers 配置
+├── worker.js               # 编译后的 Worker 脚本（git 追踪）
+├── package.json
+├── tsconfig.json
+└── vitest.config.ts
+```
+
+## 支持的绑定类型
+
+| TOML 配置 | 绑定类型 | 说明 |
+|-----------|---------|------|
+| `kv_namespaces` | kv_namespace | KV 键值存储 |
+| `d1_databases` | d1 | D1 关系型数据库 |
+| `r2_buckets` | r2_bucket | R2 对象存储 |
+| `queues` | queue | 消息队列 |
+| `services` | service | 跨 Worker 服务调用 |
+| `durable_objects` | durable_object_namespace | 有状态对象 |
+| `ai` | ai | Workers AI 推理 |
+| `browser` | browser_rendering | 浏览器渲染 |
+| `analytics_engine_datasets` | analytics_engine | 数据分析引擎 |
+| `workflows` | workflows | 工作流 |
+| `hyperdrive` | hyperdrive | 数据库连接池 |
+| `vectorize` | vectorize | 向量数据库 |
+| `mtls_certificates` | mtls_certificate | mTLS 客户端证书 |
+| `assets` | assets | 静态资产绑定 |
+| `version_metadata` | version_metadata | 版本元数据 |
+
+## 脚本命令
+
+| 命令 | 用途 |
+|------|------|
+| `npm run dev` | 本地开发（localhost:8787） |
+| `npm run deploy` | 部署到 Cloudflare |
+| `npm run typecheck` | TypeScript 类型检查 |
+| `npx vitest run` | 运行测试 |
+| `npx vitest` | 监听模式运行测试 |
+
+## 与 Wrangler CLI 对比
+
+| 功能 | Wrangler | 本工具 |
+|------|----------|--------|
+| 需要本地安装 | 需要 Node.js + wrangler | 不需要，浏览器即可 |
+| TypeScript 编译 | 自动编译 | 不支持，需预编译 JS |
+| 私有仓库 | 支持 | 仅公开仓库 |
+| 自定义域名/路由 | 支持 | 需手动配置 |
+| 本地开发服务器 | 有 | 无 |
+| Pages /functions | 支持 | 仅 Direct Upload |
+
+</details>

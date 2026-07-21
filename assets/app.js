@@ -70,6 +70,17 @@ function log(msg, type = 'info') {
   line.className = `log-${type}`
   line.textContent = msg
   logOutput.appendChild(line)
+
+  if (type === 'error') {
+    const hint = getHint(msg)
+    if (hint) {
+      const hintEl = document.createElement('div')
+      hintEl.className = 'log-hint'
+      hintEl.textContent = '→ ' + hint
+      logOutput.appendChild(hintEl)
+    }
+  }
+
   logOutput.scrollTop = logOutput.scrollHeight
 }
 
@@ -78,20 +89,55 @@ function clearLog() {
   logSection.style.display = 'none'
 }
 
+const ERROR_HINTS = [
+  { pattern: /Token invalid|verify failed/i, hint: 'Your API token is invalid. Click "Create Token" to generate a new one.' },
+  { pattern: /GitHub API.*(?:403|rate limit)/i, hint: 'GitHub API rate limit reached (60 req/h). Wait a minute and try again.' },
+  { pattern: /Repository or branch not found/i, hint: 'Check the repository URL and branch name.' },
+  { pattern: /No wrangler\.toml/i, hint: 'No wrangler.toml found on this branch. Ensure the file exists in the repo root.' },
+  { pattern: /Worker deploy failed \(412\)/i, hint: 'Worker deploy rejected (412). Check your Cloudflare plan, or try a different script name.' },
+  { pattern: /Worker deploy failed \(409\)/i, hint: 'A worker with this name already exists. Use a different project name or environment.' },
+  { pattern: /Worker deploy failed \((\d+)\)/i, hint: 'Worker deploy failed with HTTP $1. See the response for details.' },
+  { pattern: /no registered event handlers/i, hint: 'This repo uses Service Worker format (addEventListener). Make sure the entry file contains addEventListener("fetch", ...).' },
+  { pattern: /No such module/i, hint: 'A module import failed. Check that all imported files exist and paths are correct.' },
+  { pattern: /No files to deploy|no files/i, hint: 'No files were downloaded. Check the repo and branch.' },
+  { pattern: /TypeScript/i, hint: 'Cloudflare Workers cannot compile TypeScript. Pre-compile to JS first.' },
+  { pattern: /Network error/i, hint: 'Network connection lost. Check your internet and try again.' },
+  { pattern: /No Cloudflare account/i, hint: 'No Cloudflare account found. Check your API token permissions.' },
+  { pattern: /CF API error: 403/i, hint: 'Your token lacks the required permissions. Click "Create Token" to regenerate.' },
+]
+
+function getHint(msg) {
+  for (const { pattern, hint } of ERROR_HINTS) {
+    if (pattern.test(msg)) return hint
+  }
+  return null
+}
+
 function escapeHtml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 function toast(msg, type = 'info') {
+  const existing = document.querySelector('.toast')
+  if (existing) existing.remove()
+
   const el = document.createElement('div')
   el.className = `toast toast-${type}`
-  el.textContent = msg
+
+  const span = document.createElement('span')
+  span.className = 'toast-msg'
+  span.textContent = msg
+  el.appendChild(span)
+
+  const close = document.createElement('button')
+  close.className = 'toast-close'
+  close.innerHTML = '&times;'
+  close.setAttribute('aria-label', 'Close')
+  close.onclick = () => el.remove()
+  el.appendChild(close)
+
   document.body.appendChild(el)
   requestAnimationFrame(() => el.classList.add('show'))
-  setTimeout(() => {
-    el.classList.remove('show')
-    setTimeout(() => el.remove(), 300)
-  }, 3000)
 }
 
 /* Step 1 — Parse */
@@ -113,7 +159,7 @@ parseBtn.addEventListener('click', async () => {
         branch.value = br
       } catch {
         br = 'main'
-        toast(`无法自动检测分支，使用默认 "main"`, 'warning')
+        toast(`Branch auto-detection failed, using "main" as default`, 'warning')
       }
     }
 
@@ -308,7 +354,7 @@ deployBtn.addEventListener('click', async () => {
         try {
           const entry = JSON.parse(line)
           log(entry.message || JSON.stringify(entry.payload || ''), entry.type)
-          if (entry.type === 'complete') toast('部署成功！', 'success')
+          if (entry.type === 'complete') toast('Deploy Successful!', 'success')
         } catch (e) { console.warn('Log parse:', e) }
       }
     }
