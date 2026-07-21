@@ -246,4 +246,4 @@ tests/
 - **分页** — `versions` / `deployments` 查询仅返回前 100 条（API 默认限制）
 - **migrations 格式** — 使用旧版 multipart 上传 API，migrations 需 `{ steps: [...] }` 对象格式，与新版 JSON API 的裸数组不同
 - **同时部署** — 两个用户部署同一 Worker 时，后者可能覆盖前者（无并发锁）
-- **JavaScript 模块必须上传** — 不支持 CommonJS 或 Service Worker 格式（`main_module` 模式）
+- **CommonJS 模块** — 不支持 `require()` 语法，仅支持 ES Module (`import`/`export`) 和 Service Worker (`addEventListener`) 格式。Service Worker 格式自动检测，使用 `body_part` 元数据上传

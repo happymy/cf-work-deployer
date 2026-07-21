@@ -113,6 +113,7 @@ parseBtn.addEventListener('click', async () => {
         branch.value = br
       } catch {
         br = 'main'
+        toast(`无法自动检测分支，使用默认 "main"`, 'warning')
       }
     }
 

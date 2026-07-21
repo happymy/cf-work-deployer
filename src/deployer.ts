@@ -3,6 +3,11 @@ import { Logger } from './logger'
 import { validateConfig } from './parser'
 import { DeployRequest, Binding, SecretTextBinding, DeployType } from './types'
 
+export function detectServiceWorker(entryContent: string): boolean {
+  const clean = entryContent.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
+  return clean.includes('addEventListener(')
+}
+
 export function detectType(config: any, files: Record<string, string>): DeployType {
   if (config.main) return 'worker'
   const hasHtml = Object.keys(files).some(f => f.endsWith('.html'))
@@ -103,7 +108,7 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
 
   const mainFile = req.entryPoint || req.config?.main || 'index.js'
   const entryContent = req.files[mainFile] || ''
-  const isServiceWorker = entryContent.includes('addEventListener(')
+  const isServiceWorker = detectServiceWorker(entryContent)
 
   try {
     await account.deployWorker(workerName, config, req.files, bindings, logger, isServiceWorker)
