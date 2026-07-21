@@ -3,4 +3,6 @@ dist/
 .wrangler/
 .dev.vars
 *.log
+.playwright-mcp/
 test-loop.mjs
+test-proxy.mjs
