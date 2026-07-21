@@ -194,8 +194,8 @@ tests/
 | **migrations** (DO SQLite) | ✅ 自动处理 | ✅ v1.1.0 已支持 |
 | **assets** (静态资产) | ✅ 支持 | ❌ 不支持 |
 | **observability** | ✅ 通过 wrangler.toml 配置 | ❌ 需用户手动配置 |
-| **vpc_service 绑定** | ✅ 支持 | ❌ 不支持 |
-| **service entrypoint** | ✅ 支持命名 entrypoint | ❌ 不支持 |
+| **vpc_service 绑定** | ✅ 支持 | ✅ 支持 |
+| **service entrypoint** | ✅ 支持命名 entrypoint | ✅ 支持 |
 | **annotations / limits** | ✅ 支持 | ❌ 不支持 |
 | **自定义域名/路由** | `wrangler.toml` 配置 | ❌ 不支持 |
 | **私有仓库** | 本地文件系统 | ❌ 仅公开 GitHub 仓库 |
@@ -220,18 +220,30 @@ tests/
 | `assets` / `keep_assets` | ✅ optional | ❌ |
 | `annotations` | ✅ optional | ❌ |
 
-> `observability`、`limits` 非 multipart metadata 字段，需通过其他 API 端点（如 Script PATCH）或 dashboard 配置。
+> `observability`、`limits`、`assets` 非 multipart metadata 字段，需通过其他 API 端点（如 Script PATCH）或 dashboard 配置。
 
 ## 局限性
 
-- ❌ 不支持私有仓库
-- ❌ 不支持自定义域名/路由
-- ❌ 不支持 WebSocket 类 Worker 的 UI 测试
-- ❌ **`assets`** — Workers 静态资产暂不支持（`assets` 不是 binding，是独立 metadata 字段）
-- ❌ **`observability`** — 非 multipart metadata 字段，需用户通过 dashboard 或独立 API 配置
-- ❌ **`vpc_service` 绑定** — 不支持 VPC Service binding
-- ❌ **service `entrypoint`** — 不支持服务绑定的命名 entrypoint
-- ❌ **`annotations`** — 不支持版本注释
-- ⚠️ Pages 仅支持 Direct Upload（`/functions` 目录需 Wrangler 编译）
-- ⚠️ TypeScript 入口需用户预编译为 JS
-- ⚠️ 部分 API 端点未实现分页（versions / deployments），超出 100 条需手动部署
+### 不支持的功能
+
+| 功能 | 原因 | 替代方案 |
+|------|------|---------|
+| **私有仓库** | 仅使用 GitHub public API | 无 |
+| **自定义域名/路由** | 需通过 `routes` 或 `workers.dev` 路由 API 单独配置 | 在 CF Dashboard 手动添加路由 |
+| **Worker + `assets` 混合** | `assets` 是独立 metadata 字段，与 multipart 格式存在兼容限制 | 在 `wrangler.toml` 中配置后通过 wrangler CLI 部署 |
+| **`observability`** | 非 multipart metadata 字段 | 通过 CF Dashboard 或 PATCH API 配置 |
+| **`annotations`** | 不支持版本注释 | 无 |
+| **`vpc_service` 绑定** | 未实现 | 使用 wrangler CLI |
+| **service `entrypoint`** | 不支持命名 entrypoint | 使用 wrangler CLI |
+| **WebSocket 类 UI 测试** | 部署器无内置 WebSocket 客户端 | 部署后用独立测试工具 |
+| **Pages `/functions`** | 仅支持 Direct Upload，`/functions` 需 Wrangler 编译 | 使用 wrangler CLI |
+
+### 已知限制
+
+- **TypeScript 入口** — Cloudflare Workers 运行时不能编译 TS，需用户预编译为 JS 后再部署
+- **大仓库** — 所有文件下载到 Worker 内存，大仓库（>100MB 代码）可能触达 Workers 内存限制（128MB）
+- **Secrets 明文传输** — Secret 值通过前端 JS 发送到 API，虽走 HTTPS 但用户需知晓（不在服务端落盘）
+- **分页** — `versions` / `deployments` 查询仅返回前 100 条（API 默认限制）
+- **migrations 格式** — 使用旧版 multipart 上传 API，migrations 需 `{ steps: [...] }` 对象格式，与新版 JSON API 的裸数组不同
+- **同时部署** — 两个用户部署同一 Worker 时，后者可能覆盖前者（无并发锁）
+- **JavaScript 模块必须上传** — 不支持 CommonJS 或 Service Worker 格式（`main_module` 模式）

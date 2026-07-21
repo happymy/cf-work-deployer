@@ -1,5 +1,8 @@
 node_modules/
 dist/
+.playwright-mcp/
+.wrangler/
+test-*.mjs
 .wrangler/
 .dev.vars
 *.log
