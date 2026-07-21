@@ -11,11 +11,21 @@ export type BindingType =
   | 'analytics_engine' | 'browser_rendering' | 'browser'
   | 'workflows' | 'hyperdrive' | 'vectorize'
   | 'mtls_certificate' | 'version_metadata' | 'assets'
+  | 'vpc_service'
 
 export interface Binding {
   type: BindingType
   name: string
   [key: string]: unknown
+}
+
+export interface Migration {
+  tag: string
+  new_sqlite_classes?: string[]
+  new_classes?: string[]
+  new_vectors?: string[]
+  deleted_classes?: string[]
+  renamed_classes?: { from: string; to: string }[]
 }
 
 export interface DeployConfig {
@@ -29,6 +39,7 @@ export interface DeployConfig {
   tags?: string[]
   logpush?: boolean
   tailConsumers?: { service: string; environment?: string }[]
+  migrations?: Migration[]
 }
 
 export interface LogEntry {

@@ -151,7 +151,7 @@ export class CFAccount {
   ): Promise<string> {
     const aid = await this.getAccountId()
 
-    const mainModule = (config.main || 'index.js').split('/').pop()!.replace(/\.m?js$/, '')
+    const mainModule = config.main || 'index.js'
     const metadata: Record<string, any> = {
       main_module: mainModule,
       compatibility_date: config.compatibilityDate || '2026-07-01',
@@ -161,6 +161,7 @@ export class CFAccount {
     if (config.placement) metadata.placement = config.placement
     if (config.logpush !== undefined) metadata.logpush = config.logpush
     if (config.tailConsumers?.length) metadata.tail_consumers = config.tailConsumers
+    if (config.migrations?.length) metadata.migrations = { steps: config.migrations }
     if (bindings.length) metadata.bindings = bindings
 
     const jsFiles = Object.entries(files).filter(([p]) => /\.m?js$/.test(p))
@@ -169,12 +170,11 @@ export class CFAccount {
       { name: 'metadata', contentType: 'application/json', data: JSON.stringify(metadata) },
     ]
     for (const [path, content] of jsFiles) {
-      const baseName = path.split('/').pop()!.replace(/\.m?js$/, '')
       parts.push({
-        name: baseName,
+        name: path,
         contentType: 'application/javascript+module',
         data: content,
-        filename: baseName,
+        filename: path,
       })
     }
 

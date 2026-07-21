@@ -44,7 +44,17 @@ export function validateConfig(config: any): DeployConfig {
   }
   if (Array.isArray(config.services)) {
     for (const svc of config.services) {
-      bindings.push({ type: 'service', name: svc.binding, service: svc.service, environment: svc.environment || 'production' })
+      const b: Binding = { type: 'service', name: svc.binding, service: svc.service, environment: svc.environment || 'production' }
+      if (svc.entrypoint) b.entrypoint = svc.entrypoint
+      bindings.push(b)
+    }
+  }
+  if (config.vpc_service) {
+    bindings.push({ type: 'vpc_service', name: config.vpc_service.binding, service_id: config.vpc_service.service_id })
+  }
+  if (Array.isArray(config.vpc_services)) {
+    for (const vpc of config.vpc_services) {
+      bindings.push({ type: 'vpc_service', name: vpc.binding, service_id: vpc.service_id })
     }
   }
   if (config.ai) {
@@ -99,5 +109,6 @@ export function validateConfig(config: any): DeployConfig {
     tags: config.tags,
     logpush: config.logpush,
     tailConsumers: config.tail_consumers,
+    migrations: Array.isArray(config.migrations) ? config.migrations : undefined,
   }
 }

@@ -183,11 +183,55 @@ tests/
     └── api.test.ts
 ```
 
+## 与 Wrangler CLI 对比
+
+本工具直接使用 [Cloudflare Script Upload API (multipart/form-data)](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/)，不走 wrangler 管道，具有不同的权衡。
+
+| 功能 | Wrangler | cf-work-deployer |
+|------|----------|-----------------|
+| **部署方式** | esbuild 打包后上传 | 直接接收预编译 JS 上传 |
+| **本地开发** | `wrangler dev` 完整开发服务器 | ❌ 数据面 API，无开发服务器 |
+| **migrations** (DO SQLite) | ✅ 自动处理 | ✅ v1.1.0 已支持 |
+| **assets** (静态资产) | ✅ 支持 | ❌ 不支持 |
+| **observability** | ✅ 通过 wrangler.toml 配置 | ❌ 需用户手动配置 |
+| **vpc_service 绑定** | ✅ 支持 | ❌ 不支持 |
+| **service entrypoint** | ✅ 支持命名 entrypoint | ❌ 不支持 |
+| **annotations / limits** | ✅ 支持 | ❌ 不支持 |
+| **自定义域名/路由** | `wrangler.toml` 配置 | ❌ 不支持 |
+| **私有仓库** | 本地文件系统 | ❌ 仅公开 GitHub 仓库 |
+| **WebSocket UI 测试** | 提供 | ❌ 不支持 |
+| **Pages `/functions`** | Wrangler 编译 | ❌ 仅 Direct Upload |
+
+### 元数据字段覆盖
+
+参考官方 [multipart-upload-metadata](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/) 文档。
+
+| 字段 | 官方 API 支持 | cf-work-deployer |
+|------|-------------|-----------------|
+| `main_module` | ✅ required | ✅ |
+| `compatibility_date` | ✅ optional | ✅ 默认 `2026-07-01` |
+| `compatibility_flags` | ✅ optional | ✅ |
+| `bindings` (18 种) | ✅ optional | ✅ |
+| `placement` | ✅ optional | ✅ |
+| `tags` | ✅ optional | ✅ |
+| `logpush` | ✅ optional | ✅ |
+| `tail_consumers` | ✅ optional | ✅ |
+| `migrations` | ✅ optional (Script API) | ✅ v1.1.0 |
+| `assets` / `keep_assets` | ✅ optional | ❌ |
+| `annotations` | ✅ optional | ❌ |
+
+> `observability`、`limits` 非 multipart metadata 字段，需通过其他 API 端点（如 Script PATCH）或 dashboard 配置。
+
 ## 局限性
 
 - ❌ 不支持私有仓库
 - ❌ 不支持自定义域名/路由
 - ❌ 不支持 WebSocket 类 Worker 的 UI 测试
+- ❌ **`assets`** — Workers 静态资产暂不支持（`assets` 不是 binding，是独立 metadata 字段）
+- ❌ **`observability`** — 非 multipart metadata 字段，需用户通过 dashboard 或独立 API 配置
+- ❌ **`vpc_service` 绑定** — 不支持 VPC Service binding
+- ❌ **service `entrypoint`** — 不支持服务绑定的命名 entrypoint
+- ❌ **`annotations`** — 不支持版本注释
 - ⚠️ Pages 仅支持 Direct Upload（`/functions` 目录需 Wrangler 编译）
 - ⚠️ TypeScript 入口需用户预编译为 JS
 - ⚠️ 部分 API 端点未实现分页（versions / deployments），超出 100 条需手动部署
