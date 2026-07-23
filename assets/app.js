@@ -189,7 +189,7 @@ parseBtn.addEventListener('click', async () => {
     const bindingSummary = getBindingSummary(parsed)
     detectedSecrets = scanSecrets(parsed, allFiles)
 
-    renderPreview(parsed, type, bindingSummary, detectedSecrets)
+    renderPreview(parsed, detectedType, bindingSummary, detectedSecrets)
     toStep3Btn.disabled = false
 
     goToStep(2)
