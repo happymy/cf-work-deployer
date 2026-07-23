@@ -48,6 +48,7 @@ export function parseEnvFile(text) {
   for (let line of text.split('\n')) {
     line = line.trim()
     if (!line || line.startsWith('#') || line.startsWith('//')) continue
+    if (line.startsWith('export ')) line = line.slice(7)
     const eq = line.indexOf('=')
     if (eq === -1) continue
     let key = line.slice(0, eq).trim()

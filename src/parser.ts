@@ -91,8 +91,8 @@ export function validateConfig(config: any): DeployConfig {
       bindings.push({ type: 'mtls_certificate', name: mtls.binding, certificate_id: mtls.certificate_id })
     }
   }
-  if (config.assets) {
-    bindings.push({ type: 'assets', name: config.assets.binding || 'ASSETS' })
+  if (config.assets?.binding) {
+    bindings.push({ type: 'assets', name: config.assets.binding })
   }
   if (config.version_metadata) {
     bindings.push({ type: 'version_metadata', name: config.version_metadata.binding || 'CF_VERSION_METADATA' })

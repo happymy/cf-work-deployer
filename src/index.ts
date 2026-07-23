@@ -95,7 +95,7 @@ async function handleDeployRequest(req: Request): Promise<Response> {
     } catch (e: unknown) {
       logger.error(`Unexpected error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
-      await writer.close()
+      try { await writer.close() } catch {}
     }
   })()
 

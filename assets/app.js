@@ -32,6 +32,7 @@ let allFiles = {}
 let detectedSecrets = []
 let stateRepo = null
 let tokenVerified = false
+let detectedType = null
 
 /* Step navigation */
 window.goToStep = function(n) {
@@ -180,7 +181,7 @@ parseBtn.addEventListener('click', async () => {
     allFiles = await downloadAllFiles(owner, repo, br, tree)
     parsedConfig = parsed
 
-    const type = deployType.value === 'auto' ? detectType(parsed, allFiles) : deployType.value
+    detectedType = deployType.value === 'auto' ? detectType(parsed, allFiles) : deployType.value
     if (!projectName.value.trim() && parsed.name) {
       projectName.value = parsed.name
     }
@@ -409,7 +410,7 @@ versionsBtn.addEventListener('click', async () => {
   versionsBtn.textContent = 'Loading...'
 
   try {
-    const type = deployType.value === 'auto' || deployType.value === 'worker' ? 'worker' : 'pages'
+    const type = deployType.value === 'auto' ? (detectedType || 'worker') : deployType.value
     const res = await fetch('/api/versions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

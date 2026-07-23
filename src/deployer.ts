@@ -124,6 +124,10 @@ async function deployWorker(account: CFAccount, req: DeployRequest, logger: Logg
 async function deployPages(account: CFAccount, req: DeployRequest, logger: Logger): Promise<void> {
   const projectName = req.projectName
 
+  if (req.secrets && Object.keys(req.secrets).length > 0) {
+    logger.info('Secrets are not supported for Pages deployments (skipped)')
+  }
+
   try {
     const exists = await account.findPagesProject(projectName)
     if (!exists) {
