@@ -119,7 +119,7 @@ Cloudflare API 令牌就像是"授权凭证"，告诉 Cloudflare "这个工具�
 
 ### Secrets（环境变量）
 
-如果项目配置了 Secrets，部署时页面会自动显示输入框，让你填写密钥值。
+如果项目配置了 Secrets，部署时页面会自动显示输入框，让你填写密钥值。也支持从 `.env` 文件读取环境变量（兼容 `KEY=VALUE` 和 `export KEY=VALUE` 两种格式）。
 
 ### 版本管理
 
