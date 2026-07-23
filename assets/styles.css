@@ -504,6 +504,19 @@ hr {
   line-height: 1.5;
 }
 
+.env-upload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.env-upload input[type="file"] { display: none }
+.env-file-name { color: var(--text-muted); font-size: 12px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Responsive */
 @media (max-width: 600px) {
   .container { padding: 20px 12px; }

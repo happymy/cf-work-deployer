@@ -1,5 +1,5 @@
 import { parseRepoUrl, fetchFileTree, downloadAllFiles, fetchConfig, fetchDefaultBranch } from './github.js'
-import { parseToml, parseJsonc, scanSecrets, getRequiredPermissions, buildTokenUrl, detectType, getBindingSummary } from './parser.js'
+import { parseToml, parseJsonc, scanSecrets, parseEnvFile, getRequiredPermissions, buildTokenUrl, detectType, getBindingSummary } from './parser.js'
 
 const $ = s => document.querySelector(s)
 const repoUrl = $('#repo-url')
@@ -17,6 +17,9 @@ const versionsSection = $('#versions-section')
 const versionsList = $('#versions-list')
 const tokenStatus = $('#token-status')
 const verifyBtn = $('#verify-token-btn')
+const envFileInput = $('#env-file-input')
+const envFileName = $('#env-file-name')
+const envFileClear = $('#env-file-clear')
 const parseBtn = $('#parse-btn')
 const deployBtn = $('#deploy-btn')
 const versionsBtn = $('#versions-btn')
@@ -236,10 +239,42 @@ function renderPreview(config, type, bindingSummary, secrets) {
         <input type="password" data-key="${escapeHtml(key)}" placeholder="Enter ${escapeHtml(key)} value">
       </div>`
     ).join('')
+    envFileInput.value = ''; envFileName.textContent = ''; envFileClear.style.display = 'none'
   } else {
     secretsSection.style.display = 'none'
   }
 }
+
+/* .env file upload */
+envFileInput.addEventListener('change', () => {
+  const file = envFileInput.files[0]
+  if (!file) return
+  envFileName.textContent = file.name
+  envFileClear.style.display = 'inline'
+  const reader = new FileReader()
+  reader.onload = () => {
+    const parsed = parseEnvFile(reader.result)
+    const count = Object.keys(parsed).length
+    if (!count) { toast('.env file is empty or invalid', 'warning'); return }
+    const inputs = secretsInputs.querySelectorAll('input[data-key]')
+    let filled = 0
+    inputs.forEach(inp => {
+      if (parsed[inp.dataset.key] !== undefined) {
+        inp.value = parsed[inp.dataset.key]
+        filled++
+      }
+    })
+    toast(`Imported ${filled}/${count} values from .env`, 'success')
+  }
+  reader.readAsText(file)
+})
+envFileClear.addEventListener('click', () => {
+  envFileInput.value = ''
+  envFileName.textContent = ''
+  envFileClear.style.display = 'none'
+  secretsInputs.querySelectorAll('input').forEach(inp => inp.value = '')
+  toast('.env values cleared', 'info')
+})
 
 /* Step 3 — Token */
 createTokenBtn.addEventListener('click', () => {

@@ -43,6 +43,24 @@ export function scanSecrets(config, files) {
   return [...secrets]
 }
 
+export function parseEnvFile(text) {
+  const result = {}
+  for (let line of text.split('\n')) {
+    line = line.trim()
+    if (!line || line.startsWith('#') || line.startsWith('//')) continue
+    const eq = line.indexOf('=')
+    if (eq === -1) continue
+    let key = line.slice(0, eq).trim()
+    let val = line.slice(eq + 1).trim()
+    if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'")))
+      key = key.slice(1, -1)
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))
+      val = val.slice(1, -1)
+    if (key) result[key] = val
+  }
+  return result
+}
+
 const PERM_KEYS = {
   'kv_namespaces': 'workers_kv_storage',
   'r2_buckets': 'workers_r2',
